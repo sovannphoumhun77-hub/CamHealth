@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { createElement, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 const GREEN = '#057A55';
 const NAVY = '#0F2744';
@@ -121,7 +121,6 @@ function buildLeafletHtml(items: Hospital[], selectedId: string) {
 }
 
 export default function MapScreen() {
-  const insets = useSafeAreaInsets();
   const [filter, setFilter] = useState<Category>('All');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState('1');
@@ -201,41 +200,43 @@ export default function MapScreen() {
         </View>
       )}
 
-      {/* Floating Top Search & Clean Filter Chips (Respects iPhone Notch/Dynamic Island) */}
-      <View style={[styles.topOverlay, { top: insets.top + 10 }]}>
-        <View style={styles.searchBox}>
-          <Ionicons name="search-outline" size={18} color={GREEN} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search hospital or doctor..."
-            placeholderTextColor="#64748B"
-            style={styles.searchInput}
-          />
-          {search ? (
-            <TouchableOpacity onPress={() => setSearch('')}>
-              <Ionicons name="close-circle" size={18} color="#94A3B8" />
-            </TouchableOpacity>
-          ) : null}
-        </View>
-
-        <View style={styles.chipRow}>
-          {(['All', 'Public', 'Clinics', '24/7 ER'] as const).map((item) => {
-            const active = filter === item;
-            return (
-              <TouchableOpacity
-                key={item}
-                onPress={() => {
-                  setFilter(item);
-                  setSelectedId('');
-                }}
-                style={[styles.chip, active && styles.chipActive]}>
-                <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{item}</Text>
+      {/* Floating Top Search & Clean Filter Chips (Always safely below iPhone Notch/Dynamic Island) */}
+      <SafeAreaView edges={['top']} pointerEvents="box-none" style={styles.safeTopOverlay}>
+        <View style={styles.topOverlay}>
+          <View style={styles.searchBox}>
+            <Ionicons name="search-outline" size={18} color={GREEN} />
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search hospital or doctor..."
+              placeholderTextColor="#64748B"
+              style={styles.searchInput}
+            />
+            {search ? (
+              <TouchableOpacity onPress={() => setSearch('')}>
+                <Ionicons name="close-circle" size={18} color="#94A3B8" />
               </TouchableOpacity>
-            );
-          })}
+            ) : null}
+          </View>
+
+          <View style={styles.chipRow}>
+            {(['All', 'Public', 'Clinics', '24/7 ER'] as const).map((item) => {
+              const active = filter === item;
+              return (
+                <TouchableOpacity
+                  key={item}
+                  onPress={() => {
+                    setFilter(item);
+                    setSelectedId('');
+                  }}
+                  style={[styles.chip, active && styles.chipActive]}>
+                  <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{item}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
-      </View>
+      </SafeAreaView>
 
       {/* Floating Bottom Hospital Selector + Card */}
       <View style={styles.bottomOverlay}>
@@ -315,7 +316,8 @@ const styles = StyleSheet.create({
   nativePinPlus: { color: '#FFFFFF', fontSize: 12, fontWeight: '800' },
   nativePinText: { color: '#FFFFFF', fontSize: 11, fontWeight: '700' },
 
-  topOverlay: { position: 'absolute', left: 14, right: 14, gap: 8 },
+  safeTopOverlay: { position: 'absolute', top: 0, left: 0, right: 0 },
+  topOverlay: { paddingHorizontal: 14, paddingTop: 10, gap: 8 },
   searchBox: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF',
     borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 8,
