@@ -259,15 +259,7 @@ export default function HomeScreen() {
 
       {/* AI Health Assistant Modal */}
       <Modal visible={aiOpen} animationType="slide" onRequestClose={() => setAiOpen(false)}>
-        <View style={{ flex: 1, backgroundColor: '#F4F8F7' }}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>CamHealth AI</Text>
-            <TouchableOpacity style={styles.closeBtn} onPress={() => setAiOpen(false)}>
-              <Text style={styles.closeTxt}>Close</Text>
-            </TouchableOpacity>
-          </View>
-          <AiChatScreen />
-        </View>
+        <AiChatScreen onClose={() => setAiOpen(false)} />
       </Modal>
     </SafeAreaView>
   );
