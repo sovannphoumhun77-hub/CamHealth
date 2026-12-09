@@ -1,18 +1,25 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
+import { DefaultTheme, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { useState } from 'react';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
+import { AuthContext } from '@/components/auth-context';
+import LoginScreen from '@/components/login-screen';
 
 SplashScreen.preventAutoHideAsync();
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const [authenticated, setAuthenticated] = useState(false);
+
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+    <ThemeProvider value={DefaultTheme}>
+      <AuthContext.Provider value={{ signOut: () => setAuthenticated(false) }}>
+        {authenticated ? (
+          <AppTabs />
+        ) : (
+          <LoginScreen onSuccess={() => setAuthenticated(true)} />
+        )}
+      </AuthContext.Provider>
     </ThemeProvider>
   );
 }
