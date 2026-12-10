@@ -34,11 +34,11 @@ const MEMBERS: Record<MemberId, {
     label: 'Me', name: 'CHAN BOPHA', khmer: 'ចាន់ បុប្ផា', age: '40 yrs', gender: 'Female', dob: '14 May 1986',
     healthId: 'KHM-2026-0841', nationalId: '010294857', phone: '+855 12 345 678',
     address: 'Boeung Keng Kang, Phnom Penh', blood: 'O+', coverage: 'NSSF Member',
-    emergency: 'Hun Dara (Father) • +855 17 888 210', authBadge: 'Self • Verified Owner',
-    alerts: [{ title: 'Drug Allergy: Penicillin', detail: 'Severe rash & breathing difficulty (2023)', level: 'high' }],
+    emergency: 'Chan Sok Khun (Mother) • +855 17 888 210', authBadge: 'Self • Verified Owner',
+    alerts: [{ title: 'Allergy: Penicillin Medicine', detail: 'Causes severe skin rash & breathing trouble (2023)', level: 'high' }],
     records: [
-      { date: '10 Nov 2026', title: 'Cardiology Check-up', doctor: 'Dr. Chan Dara', hospital: 'Calmette Hospital', note: 'Mild palpitations. ECG normal.' },
-      { date: '02 Aug 2026', title: 'Dengue Fever (Treated)', doctor: 'Dr. Mey Pisey', hospital: 'Khmer-Soviet Hospital', note: 'Admitted 3 days. Fully recovered.' },
+      { date: '10 Nov 2026', title: 'Monthly Heart Check-up', doctor: 'Dr. Chan Dara', hospital: 'Calmette Hospital', note: 'Every 10th of the month • Heart & blood pressure normal.' },
+      { date: '02 Aug 2026', title: 'Dengue Fever (Recovered)', doctor: 'Dr. Mey Pisey', hospital: 'Khmer-Soviet Hospital', note: 'Stayed 3 days. Fully recovered.' },
     ],
     vaccines: [
       { name: 'COVID-19 (Sinovac)', dose: 'Dose 1–3', date: '2021–2022', place: 'MoH Site', done: true },
@@ -61,22 +61,22 @@ const MEMBERS: Record<MemberId, {
     healthId: 'KHM-1951-0075', nationalId: '010011234', phone: 'Managed by Bopha',
     address: 'Kandal Province', blood: 'A+', coverage: 'NSSF (Free Care)',
     emergency: 'Chan Bopha (Granddaughter / Caregiver) • +855 12 345 678',
-    authBadge: 'Authorised Caregiver ✓ (Granted via CamDX)',
+    authBadge: 'Caregiver Access Active ✓',
     alerts: [
-      { title: 'Chronic: Hypertension', detail: 'Monitor BP daily. Avoid high-salt food.', level: 'medium' },
-      { title: 'Chronic: Type 2 Diabetes', detail: 'Risk of hypoglycemia. Carry sugar.', level: 'high' },
+      { title: 'Diabetes (High Blood Sugar)', detail: 'Take medicine after meals. Eat less sugar & white rice.', level: 'high' },
+      { title: 'High Blood Pressure', detail: 'Check blood pressure daily. Avoid salty food.', level: 'medium' },
     ],
     records: [
-      { date: '10 Nov 2026', title: 'Monthly Chronic Care', doctor: 'Dr. Chan Dara', hospital: 'Calmette Hospital', note: 'BP 138/84 stable. Continue medicines.' },
-      { date: '12 Oct 2026', title: 'Diabetes Review', doctor: 'Dr. Mey Pisey', hospital: 'Khmer-Soviet Hospital', note: 'Blood sugar controlled.' },
+      { date: '10 Nov 2026', title: 'Monthly Diabetes Check-up', doctor: 'Dr. Chan Dara', hospital: 'Calmette Hospital', note: 'Blood sugar stable (126 mg/dL). Next visit: 12 Dec, 08:30 AM.' },
+      { date: '12 Oct 2026', title: 'Diabetes Follow-up', doctor: 'Dr. Mey Pisey', hospital: 'Khmer-Soviet Hospital', note: 'Blood sugar controlled. Monthly visit every 12th.' },
     ],
     vaccines: [
-      { name: 'Influenza', dose: 'Annual', date: '20 Sep 2026', place: 'Kandal Health Center', done: true },
-      { name: 'Pneumococcal', dose: 'Dose 1', date: 'Due Jan 2027', place: '—', done: false },
+      { name: 'Flu Shot (Influenza)', dose: 'Yearly', date: '20 Sep 2026', place: 'Kandal Health Center', done: true },
+      { name: 'Lung Protection', dose: 'Dose 1', date: 'Due Jan 2027', place: '—', done: false },
     ],
     labs: [
-      { name: 'Blood Pressure', date: '10 Nov 2026', result: '138/84 mmHg', status: 'Normal' },
-      { name: 'HbA1c', date: '12 Oct 2026', result: '7.4 %', status: 'High' },
+      { name: 'Blood Sugar (Fasting)', date: '10 Nov 2026', result: '126 mg/dL', status: 'Normal' },
+      { name: '3-Month Blood Sugar', date: '12 Oct 2026', result: '7.4 %', status: 'High' },
     ],
     meds: [
       { name: 'Amlodipine 5mg', dose: '1 tablet', schedule: 'Morning, after breakfast', refills: 3, active: true },
@@ -492,6 +492,80 @@ export default function CareCircleScreen() {
               </TouchableOpacity>
             )}
 
+            {/* Monthly Doctor Schedule & Latest Medical Record */}
+            <View style={styles.summaryCard}>
+              <View style={styles.rowBetween}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="calendar" size={16} color={GREEN} />
+                  <Text style={styles.summaryHeading}>
+                    {memberId === 'child' ? 'Next Doctor Visit' : 'Monthly Doctor Visit'}
+                  </Text>
+                </View>
+                <TouchableOpacity onPress={() => setSection('appointments')}>
+                  <Text style={styles.summaryLink}>See All</Text>
+                </TouchableOpacity>
+              </View>
+              <Text style={styles.summaryMain}>
+                {m.appointments[0]
+                  ? `${m.appointments[0].time} • ${m.appointments[0].doctor}`
+                  : 'No upcoming visit'}
+              </Text>
+              <Text style={styles.summarySub}>
+                {memberId === 'mother'
+                  ? 'Every 12th of the month • Calmette Hospital (NSSF Free)'
+                  : memberId === 'sokha'
+                    ? 'Every 10th of the month • Calmette Hospital (NSSF Free)'
+                    : 'National Pediatric Hospital • NSSF Free'}
+              </Text>
+
+              <View style={styles.summaryDivider} />
+
+              <View style={styles.rowBetween}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="document-text" size={16} color={GREEN} />
+                  <Text style={styles.summaryHeading}>Latest Medical Record</Text>
+                </View>
+                <TouchableOpacity onPress={() => setSection('records')}>
+                  <Text style={styles.summaryLink}>History</Text>
+                </TouchableOpacity>
+              </View>
+              {m.records[0] ? (
+                <>
+                  <Text style={styles.summaryMain}>
+                    {m.records[0].date} — {m.records[0].title}
+                  </Text>
+                  <Text style={styles.summarySub}>{m.records[0].note}</Text>
+                </>
+              ) : null}
+            </View>
+
+            {/* Emergency SOS Card (No Password Needed) */}
+            <View style={styles.sosCard}>
+              <View style={styles.rowBetween}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="medkit" size={16} color="#B91C1C" />
+                  <Text style={styles.sosTitle}>Emergency SOS (Quick Help)</Text>
+                </View>
+                <View style={styles.sosBloodPill}>
+                  <Text style={styles.sosBloodTxt}>Blood {m.blood}</Text>
+                </View>
+              </View>
+              <Text style={styles.sosSub}>
+                Condition: {m.alerts[0]?.title ?? 'None'} • Contact: {m.emergency}
+              </Text>
+              <TouchableOpacity
+                style={styles.sosBtn}
+                onPress={() =>
+                  Alert.alert(
+                    'Emergency SOS Ready',
+                    `Calling 119 Ambulance & notifying ${m.emergency}\nPatient: ${m.name} (Blood ${m.blood})\nAlert: ${m.alerts[0]?.title ?? 'None'}`
+                  )
+                }>
+                <Ionicons name="call" size={15} color="#FFFFFF" />
+                <Text style={styles.sosBtnTxt}>SOS Call 119 & Alert Family</Text>
+              </TouchableOpacity>
+            </View>
+
             {/* Health & Child Sections List */}
             <View style={styles.listCard}>
               {sectionsList.map((s, i) => (
@@ -665,4 +739,28 @@ const styles = StyleSheet.create({
   },
   errBox: { backgroundColor: '#FEF2F2', borderWidth: 1, borderColor: '#FCA5A5', borderRadius: 10, padding: 10 },
   errTxt: { fontSize: 12, fontWeight: '600', color: '#991B1B', lineHeight: 17 },
+
+  summaryCard: {
+    backgroundColor: '#FFFFFF', borderRadius: 16, padding: 14,
+    borderWidth: 1, borderColor: '#D1E5DD', gap: 6,
+  },
+  summaryHeading: { fontSize: 13, fontWeight: '800', color: NAVY },
+  summaryLink: { fontSize: 12, fontWeight: '700', color: GREEN },
+  summaryMain: { fontSize: 13, fontWeight: '700', color: NAVY, marginTop: 2 },
+  summarySub: { fontSize: 12, color: '#475569', lineHeight: 17 },
+  summaryDivider: { height: 1, backgroundColor: '#E2E8F0', marginVertical: 6 },
+
+  sosCard: {
+    backgroundColor: '#FFF5F5', borderRadius: 16, padding: 14,
+    borderWidth: 1, borderColor: '#FECACA', gap: 8,
+  },
+  sosTitle: { fontSize: 13, fontWeight: '800', color: '#991B1B' },
+  sosBloodPill: { backgroundColor: '#FEE2E2', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
+  sosBloodTxt: { fontSize: 11, fontWeight: '800', color: '#B91C1C' },
+  sosSub: { fontSize: 12, color: '#7F1D1D', lineHeight: 17 },
+  sosBtn: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7,
+    backgroundColor: '#DC2626', borderRadius: 10, paddingVertical: 10,
+  },
+  sosBtnTxt: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
 });
