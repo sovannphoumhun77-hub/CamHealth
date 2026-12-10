@@ -163,17 +163,20 @@ export default function HomeScreen() {
               </View>
             </TouchableOpacity>
 
-            <TouchableOpacity style={styles.attnCard} onPress={() => go(`/records?section=bills&member=${memberParam}`)} activeOpacity={0.85}>
+            <TouchableOpacity style={styles.attnCard} onPress={() => go(`/records?section=prescriptions&member=${memberParam}`)} activeOpacity={0.85}>
               <View style={styles.rowBetween}>
-                <Text style={styles.attnTitle}>Outstanding{'\n'}Bill / NSSF</Text>
-                <View style={[styles.hospBadge, { backgroundColor: '#E0F2FE' }]}>
-                  <Ionicons name="card-outline" size={16} color="#0284C7" />
+                <Text style={styles.attnTitle}>Medication{'\n'}Refill Due</Text>
+                <View style={[styles.hospBadge, { backgroundColor: '#FEF3C7' }]}>
+                  <Ionicons name="medkit-outline" size={16} color="#D97706" />
                 </View>
               </View>
-              <Text style={styles.attnAmount}>
-                {person === 'Mother (75)' ? '24,000 KHR' : person === 'Child (7)' ? '18,000 KHR' : '15,600 KHR'}
+              <Text style={styles.attnSub}>
+                {person === 'Mother (75)'
+                  ? 'Amlodipine 5mg • 4 days remaining • Request clinic refill'
+                  : person === 'Child (7)'
+                  ? 'Vitamin D3 & Iron drops • Ready for school health review'
+                  : 'Metformin 500mg • 5 days remaining • Covered by NSSF'}
               </Text>
-              <Text style={styles.attnSub}>Pay seamlessly via KHQR / Bakong</Text>
               <View style={styles.forRow}>
                 <Text style={styles.forLabel}>For </Text>
                 <Ionicons name="person-outline" size={12} color={GREEN} />
