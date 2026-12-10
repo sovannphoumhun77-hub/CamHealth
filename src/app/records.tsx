@@ -57,7 +57,7 @@ const MEMBERS: Record<MemberId, {
     bills: [{ id: 'b1', desc: 'Voluntary NSSF Contribution', hospital: 'NSSF Cambodia', date: '01 Dec 2026', amount: '15,600 KHR', paid: false }],
   },
   mother: {
-    label: 'Grandma (78)', name: 'YIEY SOK KHUN', khmer: 'យាយ សុខ ឃុន', age: '78 yrs', gender: 'Female', dob: '05 Feb 1948',
+    label: 'Grandma (78)', name: 'CHAN SOK KHUN', khmer: 'ចាន់ សុខ ឃុន', age: '78 yrs', gender: 'Female', dob: '05 Feb 1948',
     healthId: 'KHM-1951-0075', nationalId: '010011234', phone: 'Managed by Bopha',
     address: 'Kandal Province', blood: 'A+', coverage: 'NSSF (Free Care)',
     emergency: 'Chan Bopha (Granddaughter / Caregiver) • +855 12 345 678',
@@ -96,7 +96,7 @@ const MEMBERS: Record<MemberId, {
     ],
   },
   child: {
-    label: 'Child (7)', name: 'HUN DARA', khmer: 'ហ៊ុន តារា', age: '7 yrs', gender: 'Male', dob: '08 Oct 2019',
+    label: 'Child (7)', name: 'CHAN DARA', khmer: 'ចាន់ តារា', age: '7 yrs', gender: 'Male', dob: '08 Oct 2019',
     healthId: 'KHM-2019-1008', nationalId: 'Birth Cert. #PP-2019-55102', phone: 'Parent: Chan Bopha',
     address: 'Phnom Penh', blood: 'O+', coverage: 'Dependent (NSSF)',
     emergency: 'Chan Bopha (Mother) • +855 12 345 678',
@@ -441,13 +441,16 @@ export default function CareCircleScreen() {
           <>
             {/* Profile + Authorisation Badge Card */}
             <View style={styles.profileCard}>
-              {memberId === 'sokha' ? (
-                <Image source={require('../../assets/images/bopha_avatar.jpg')} style={styles.avatar} />
-              ) : (
-                <View style={[styles.avatar, styles.avatarFallback]}>
-                  <Ionicons name={memberId === 'child' ? 'happy' : 'person'} size={26} color={GREEN} />
-                </View>
-              )}
+              <Image
+                source={
+                  memberId === 'sokha'
+                    ? require('../../assets/images/bopha_avatar.jpg')
+                    : memberId === 'mother'
+                      ? require('../../assets/images/grandma_avatar.jpg')
+                      : require('../../assets/images/child_avatar.jpg')
+                }
+                style={styles.avatar}
+              />
               <View style={{ flex: 1 }}>
                 <Text style={styles.profileName}>{m.name}</Text>
                 <Text style={styles.profileSub}>{m.gender} • {m.age} • {m.healthId}</Text>
