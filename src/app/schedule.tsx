@@ -18,7 +18,7 @@ const DEEP_GREEN = '#064E3B';
 const NAVY = '#0F2744';
 
 type Tab = 'Scheduled' | 'History';
-type Person = 'Me' | 'Mom (75)' | 'Dara (7)';
+type Person = 'Me' | 'Grandma (78)' | 'Dara (7)';
 
 type Visit = {
   id: string;
@@ -37,7 +37,7 @@ type Visit = {
 
 const CARE_CIRCLE: { id: Person; name: string; tag: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { id: 'Me', name: 'Hun Sokha', tag: 'NSSF Member', icon: 'person' },
-  { id: 'Mom (75)', name: 'Mom (75)', tag: 'Senior 65+ • NSSF', icon: 'heart' },
+  { id: 'Grandma (78)', name: 'Grandma (78)', tag: 'Senior 65+ • NSSF', icon: 'heart' },
   { id: 'Dara (7)', name: 'Dara (7)', tag: 'Child • NSSF', icon: 'happy' },
 ];
 
@@ -113,7 +113,7 @@ const INITIAL_VISITS: Visit[] = [
     nssfFree: true,
     feeText: '0 KHR • NSSF',
     note: 'Fast 8 hours before morning blood test',
-    person: 'Mom (75)',
+    person: 'Grandma (78)',
   },
   {
     id: '3',
@@ -127,7 +127,7 @@ const INITIAL_VISITS: Visit[] = [
     nssfFree: true,
     feeText: '0 KHR • NSSF',
     note: 'Time updated by clinic from 12 Dec',
-    person: 'Mom (75)',
+    person: 'Grandma (78)',
   },
   {
     id: '4',
@@ -289,10 +289,10 @@ export default function ScheduleScreen() {
           <View style={styles.ticketMain}>
             <View>
               <Text style={styles.ticketNumber}>
-                {person === 'Mom (75)' ? '#08' : '#42'}
+                {person === 'Grandma (78)' ? '#08' : '#42'}
               </Text>
               <Text style={styles.ticketEta}>
-                {person === 'Mom (75)' ? 'Senior 65+ Priority • ~10 min' : 'Est. 2:15 PM • 3 ahead'}
+                {person === 'Grandma (78)' ? 'Senior 65+ Priority • ~10 min' : 'Est. 2:15 PM • 3 ahead'}
               </Text>
             </View>
             <TouchableOpacity

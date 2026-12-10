@@ -8,7 +8,7 @@ import { useAuth } from '@/components/auth-context';
 import AiChatScreen from './ai';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
-type ActivityPerson = 'Myself' | 'Mother (75)' | 'Child (7)';
+type ActivityPerson = 'Myself' | 'Grandma (78)' | 'Child (7)';
 
 const GREEN = '#057A55';
 const NAVY = '#0F2744';
@@ -59,7 +59,7 @@ export default function HomeScreen() {
   const [aiOpen, setAiOpen] = useState(false);
   const [selectedTip, setSelectedTip] = useState<(typeof HEALTH_FEED)[number] | null>(null);
   const go = (path: string) => router.push(path as Href);
-  const memberParam = person === 'Mother (75)' ? 'mother' : person === 'Child (7)' ? 'child' : 'sokha';
+  const memberParam = person === 'Grandma (78)' ? 'mother' : person === 'Child (7)' ? 'child' : 'sokha';
   const goFav = (route: string) => {
     if (route.startsWith('/records?')) {
       go(`${route}&member=${memberParam}`);
@@ -119,7 +119,7 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
-            {(['Myself', 'Mother (75)', 'Child (7)'] as ActivityPerson[]).map((p) => {
+            {(['Myself', 'Grandma (78)', 'Child (7)'] as ActivityPerson[]).map((p) => {
               const active = person === p;
               return (
                 <TouchableOpacity
@@ -150,7 +150,7 @@ export default function HomeScreen() {
                 </View>
               </View>
               <Text style={styles.attnSub}>
-                {person === 'Mother (75)'
+                {person === 'Grandma (78)'
                   ? 'Dr. Chan Dara at Calmette Hospital • 12 Dec, 08:30 AM'
                   : person === 'Child (7)'
                   ? 'DTP / MMR Vaccine due at National Pediatric Hospital'
@@ -171,7 +171,7 @@ export default function HomeScreen() {
                 </View>
               </View>
               <Text style={styles.attnSub}>
-                {person === 'Mother (75)'
+                {person === 'Grandma (78)'
                   ? 'Amlodipine 5mg • 4 days remaining • Request clinic refill'
                   : person === 'Child (7)'
                   ? 'Vitamin D3 & Iron drops • Ready for school health review'

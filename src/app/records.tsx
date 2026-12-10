@@ -57,10 +57,10 @@ const MEMBERS: Record<MemberId, {
     bills: [{ id: 'b1', desc: 'Voluntary NSSF Contribution', hospital: 'NSSF Cambodia', date: '01 Dec 2026', amount: '15,600 KHR', paid: false }],
   },
   mother: {
-    label: 'Mother (75)', name: 'SOK KHUN', khmer: 'សុខ ឃុន', age: '75 yrs', gender: 'Female', dob: '05 Feb 1951',
+    label: 'Grandma (78)', name: 'YIEY SOK KHUN', khmer: 'យាយ សុខ ឃុន', age: '78 yrs', gender: 'Female', dob: '05 Feb 1948',
     healthId: 'KHM-1951-0075', nationalId: '010011234', phone: 'Managed by Sokha',
     address: 'Kandal Province', blood: 'A+', coverage: 'NSSF (Free Care)',
-    emergency: 'Hun Sokha (Son / Caregiver) • +855 12 345 678',
+    emergency: 'Hun Sokha (Grandson / Caregiver) • +855 12 345 678',
     authBadge: 'Authorised Caregiver ✓ (Granted via CamDX)',
     alerts: [
       { title: 'Chronic: Hypertension', detail: 'Monitor BP daily. Avoid high-salt food.', level: 'medium' },
