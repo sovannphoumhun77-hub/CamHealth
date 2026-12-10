@@ -35,10 +35,10 @@ const MEMBERS: Record<MemberId, {
     healthId: 'KHM-2026-0841', nationalId: '010294857', phone: '+855 12 345 678',
     address: 'Boeung Keng Kang, Phnom Penh', blood: 'O+', coverage: 'NSSF Member',
     emergency: 'Chan Sok Khun (Mother) • +855 17 888 210', authBadge: 'Self • Verified Owner',
-    alerts: [{ title: 'Allergy: Penicillin Medicine', detail: 'Causes severe skin rash & breathing trouble (2023)', level: 'high' }],
+    alerts: [{ title: 'Penicillin Allergy', detail: 'Severe skin rash & breathing trouble (2023)', level: 'high' }],
     records: [
-      { date: '10 Nov 2026', title: 'Monthly Heart Check-up', doctor: 'Dr. Chan Dara', hospital: 'Calmette Hospital', note: 'Every 10th of the month • Heart & blood pressure normal.' },
-      { date: '02 Aug 2026', title: 'Dengue Fever (Recovered)', doctor: 'Dr. Mey Pisey', hospital: 'Khmer-Soviet Hospital', note: 'Stayed 3 days. Fully recovered.' },
+      { date: '10 Nov 2026', title: 'Monthly Heart Check-up', doctor: 'Dr. Chan Dara', hospital: 'Calmette Hospital', note: 'Heart & blood pressure normal.' },
+      { date: '02 Aug 2026', title: 'Dengue Fever (Recovered)', doctor: 'Dr. Mey Pisey', hospital: 'Khmer-Soviet Hospital', note: 'Fully recovered.' },
     ],
     vaccines: [
       { name: 'COVID-19 (Sinovac)', dose: 'Dose 1–3', date: '2021–2022', place: 'MoH Site', done: true },
@@ -63,12 +63,12 @@ const MEMBERS: Record<MemberId, {
     emergency: 'Chan Bopha (Granddaughter / Caregiver) • +855 12 345 678',
     authBadge: 'Caregiver Access Active ✓',
     alerts: [
-      { title: 'Diabetes (High Blood Sugar)', detail: 'Take medicine after meals. Eat less sugar & white rice.', level: 'high' },
+      { title: 'Diabetes', detail: 'Take medicine after meals. Eat less sugar & white rice.', level: 'high' },
       { title: 'High Blood Pressure', detail: 'Check blood pressure daily. Avoid salty food.', level: 'medium' },
     ],
     records: [
-      { date: '10 Nov 2026', title: 'Monthly Diabetes Check-up', doctor: 'Dr. Chan Dara', hospital: 'Calmette Hospital', note: 'Blood sugar stable (126 mg/dL). Next visit: 12 Dec, 08:30 AM.' },
-      { date: '12 Oct 2026', title: 'Diabetes Follow-up', doctor: 'Dr. Mey Pisey', hospital: 'Khmer-Soviet Hospital', note: 'Blood sugar controlled. Monthly visit every 12th.' },
+      { date: '10 Nov 2026', title: 'Diabetes Check-up', doctor: 'Dr. Chan Dara', hospital: 'Calmette Hospital', note: 'Blood sugar stable (126 mg/dL).' },
+      { date: '12 Oct 2026', title: 'Diabetes Follow-up', doctor: 'Dr. Mey Pisey', hospital: 'Khmer-Soviet Hospital', note: 'Blood sugar controlled.' },
     ],
     vaccines: [
       { name: 'Flu Shot (Influenza)', dose: 'Yearly', date: '20 Sep 2026', place: 'Kandal Health Center', done: true },
@@ -492,7 +492,7 @@ export default function CareCircleScreen() {
               </TouchableOpacity>
             )}
 
-            {/* Monthly Doctor Schedule & Latest Medical Record */}
+            {/* Monthly Doctor Visit & Latest Medical Record */}
             <View style={styles.summaryCard}>
               <View style={styles.rowBetween}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -512,10 +512,10 @@ export default function CareCircleScreen() {
               </Text>
               <Text style={styles.summarySub}>
                 {memberId === 'mother'
-                  ? 'Every 12th of the month • Calmette Hospital (NSSF Free)'
+                  ? 'Calmette • Every 12th (NSSF Free)'
                   : memberId === 'sokha'
-                    ? 'Every 10th of the month • Calmette Hospital (NSSF Free)'
-                    : 'National Pediatric Hospital • NSSF Free'}
+                    ? 'Calmette • Every 10th (NSSF Free)'
+                    : 'National Pediatric • NSSF Free'}
               </Text>
 
               <View style={styles.summaryDivider} />
@@ -532,38 +532,11 @@ export default function CareCircleScreen() {
               {m.records[0] ? (
                 <>
                   <Text style={styles.summaryMain}>
-                    {m.records[0].date} — {m.records[0].title}
+                    {m.records[0].date} • {m.records[0].title}
                   </Text>
                   <Text style={styles.summarySub}>{m.records[0].note}</Text>
                 </>
               ) : null}
-            </View>
-
-            {/* Emergency SOS Card (No Password Needed) */}
-            <View style={styles.sosCard}>
-              <View style={styles.rowBetween}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                  <Ionicons name="medkit" size={16} color="#B91C1C" />
-                  <Text style={styles.sosTitle}>Emergency SOS (Quick Help)</Text>
-                </View>
-                <View style={styles.sosBloodPill}>
-                  <Text style={styles.sosBloodTxt}>Blood {m.blood}</Text>
-                </View>
-              </View>
-              <Text style={styles.sosSub}>
-                Condition: {m.alerts[0]?.title ?? 'None'} • Contact: {m.emergency}
-              </Text>
-              <TouchableOpacity
-                style={styles.sosBtn}
-                onPress={() =>
-                  Alert.alert(
-                    'Emergency SOS Ready',
-                    `Calling 119 Ambulance & notifying ${m.emergency}\nPatient: ${m.name} (Blood ${m.blood})\nAlert: ${m.alerts[0]?.title ?? 'None'}`
-                  )
-                }>
-                <Ionicons name="call" size={15} color="#FFFFFF" />
-                <Text style={styles.sosBtnTxt}>SOS Call 119 & Alert Family</Text>
-              </TouchableOpacity>
             </View>
 
             {/* Health & Child Sections List */}
