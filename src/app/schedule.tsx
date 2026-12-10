@@ -14,488 +14,450 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const GREEN = '#057A55';
-const DARK_TEAL = '#134E4A';
+const DEEP_GREEN = '#064E3B';
 const NAVY = '#0F2744';
 
-type Tab = 'Upcoming' | 'Missed' | 'Past';
-type Person = 'Myself' | 'Mother (75)' | 'Child (7)';
+type Tab = 'Scheduled' | 'History';
+type Person = 'Me' | 'Mom (75)' | 'Dara (7)';
 
-type Appt = {
+type Visit = {
   id: string;
-  day: string;
-  month: string;
-  year: string;
-  weekday: string;
+  dateLabel: string;
   time: string;
-  status: 'Confirmed' | 'Updated by Doctor' | 'Completed' | 'Missed';
-  visitType: string;
+  status: 'Confirmed' | 'Doctor Updated' | 'Completed' | 'Missed';
   doctor: string;
-  dept: string;
+  specialty: string;
   hospital: string;
   room: string;
   nssfFree: boolean;
-  feeLabel: string;
+  feeText: string;
   note?: string;
   person: Person;
 };
 
-const PERSON_META: Record<Person, { fullName: string; healthId: string; coverage: string }> = {
-  Myself: {
-    fullName: 'Hun Sokha',
-    healthId: 'KHM-2026-0841',
-    coverage: 'NSSF Member • Free Consultation',
-  },
-  'Mother (75)': {
-    fullName: 'Sokha Mom (75)',
-    healthId: 'KHM-1951-0219',
-    coverage: 'NSSF & Senior 65+ • Free Consultation',
-  },
-  'Child (7)': {
-    fullName: 'Hun Dara (7)',
-    healthId: 'KHM-2019-5503',
-    coverage: 'Dependant NSSF • Free Consultation',
-  },
-};
-
-const HOSPITAL_OPTIONS = [
-  { name: 'Calmette Hospital', nssfFree: true, fee: '0 KHR (FREE)', regularFee: '40,000 KHR', doctor: 'Dr. Chan Dara', dept: 'Cardiology', room: 'Building B, Clinic 2A, Room 204' },
-  { name: 'Khmer-Soviet Hospital', nssfFree: true, fee: '0 KHR (FREE)', regularFee: '35,000 KHR', doctor: 'Dr. Mey Pisey', dept: 'General Care', room: 'Building A, Room 108' },
-  { name: 'National Pediatric', nssfFree: true, fee: '0 KHR (FREE)', regularFee: '30,000 KHR', doctor: 'Dr. Sokunthea', dept: 'Pediatrics', room: 'Outpatient Wing, Room 3' },
-  { name: 'Sunrise Japan Hospital', nssfFree: false, fee: '60,000 KHR', regularFee: '60,000 KHR', doctor: 'Dr. Kenji Sato', dept: 'Internal Medicine', room: 'Level 3, Suite 302' },
+const CARE_CIRCLE: { id: Person; name: string; tag: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { id: 'Me', name: 'Hun Sokha', tag: 'NSSF Member', icon: 'person' },
+  { id: 'Mom (75)', name: 'Mom (75)', tag: 'Senior 65+ • NSSF', icon: 'heart' },
+  { id: 'Dara (7)', name: 'Dara (7)', tag: 'Child • NSSF', icon: 'happy' },
 ];
 
-const DATE_SLOTS = [
-  { day: '15', month: 'DEC', year: '2026', weekday: 'Tue' },
-  { day: '16', month: 'DEC', year: '2026', weekday: 'Wed' },
-  { day: '18', month: 'DEC', year: '2026', weekday: 'Fri' },
+const CLINIC_CHOICES = [
+  {
+    hospital: 'Calmette Hospital',
+    doctor: 'Dr. Chan Dara',
+    specialty: 'Cardiology',
+    room: 'Building B • Room 204',
+    nssfFree: true,
+    regularFee: '40,000 KHR',
+    finalFee: '0 KHR (Free)',
+    waitEst: '~15 min wait',
+  },
+  {
+    hospital: 'Khmer-Soviet Hospital',
+    doctor: 'Dr. Mey Pisey',
+    specialty: 'General Care',
+    room: 'Building A • Room 108',
+    nssfFree: true,
+    regularFee: '35,000 KHR',
+    finalFee: '0 KHR (Free)',
+    waitEst: '~20 min wait',
+  },
+  {
+    hospital: 'National Pediatric',
+    doctor: 'Dr. Sokunthea',
+    specialty: 'Pediatrics',
+    room: 'Wing C • Room 3',
+    nssfFree: true,
+    regularFee: '30,000 KHR',
+    finalFee: '0 KHR (Free)',
+    waitEst: '~10 min wait',
+  },
+  {
+    hospital: 'Sunrise Japan Hospital',
+    doctor: 'Dr. Kenji Sato',
+    specialty: 'Internal Medicine',
+    room: 'Level 3 • Suite 302',
+    nssfFree: false,
+    regularFee: '60,000 KHR',
+    finalFee: '60,000 KHR',
+    waitEst: '~10 min wait',
+  },
 ];
 
+const DAY_SLOTS = ['Tue, 15 Dec', 'Wed, 16 Dec', 'Fri, 18 Dec'];
 const TIME_SLOTS = ['08:30 AM', '10:00 AM', '02:00 PM'];
 
-const INITIAL_APPTS: Appt[] = [
+const INITIAL_VISITS: Visit[] = [
   {
     id: '1',
-    day: '10',
-    month: 'DEC',
-    year: '2026',
-    weekday: 'Thu',
+    dateLabel: 'Thu, 10 Dec',
     time: '09:00 AM',
     status: 'Confirmed',
-    visitType: 'Doctor Consultation',
     doctor: 'Dr. Chan Dara',
-    dept: 'Cardiology',
+    specialty: 'Cardiology',
     hospital: 'Calmette Hospital',
-    room: 'Building B, Clinic 2A, Room 204',
+    room: 'Building B • Room 204',
     nssfFree: true,
-    feeLabel: 'NSSF Free (0 KHR)',
-    person: 'Myself',
+    feeText: '0 KHR • NSSF',
+    person: 'Me',
   },
   {
     id: '2',
-    day: '12',
-    month: 'DEC',
-    year: '2026',
-    weekday: 'Sat',
+    dateLabel: 'Sat, 12 Dec',
     time: '08:30 AM',
     status: 'Confirmed',
-    visitType: 'Doctor Consultation',
     doctor: 'Dr. Chan Dara',
-    dept: 'Chronic Care',
+    specialty: 'Chronic Care',
     hospital: 'Calmette Hospital',
-    room: 'Ground Floor, Room 102',
+    room: 'Ground Floor • Room 102',
     nssfFree: true,
-    feeLabel: 'NSSF Free (0 KHR)',
-    person: 'Mother (75)',
+    feeText: '0 KHR • NSSF',
+    note: 'Fast 8 hours before morning blood test',
+    person: 'Mom (75)',
   },
   {
     id: '3',
-    day: '14',
-    month: 'DEC',
-    year: '2026',
-    weekday: 'Mon',
+    dateLabel: 'Mon, 14 Dec',
     time: '10:30 AM',
-    status: 'Updated by Doctor',
-    visitType: 'X-Ray & Review',
+    status: 'Doctor Updated',
     doctor: 'Dr. Mey Pisey',
-    dept: 'General Care',
+    specialty: 'General Care',
     hospital: 'Khmer-Soviet Hospital',
-    room: 'Building A, Room 108',
+    room: 'Building A • Room 108',
     nssfFree: true,
-    feeLabel: 'NSSF Free (0 KHR)',
-    note: 'Moved from 12 Dec by doctor. Bring NSSF card.',
-    person: 'Mother (75)',
+    feeText: '0 KHR • NSSF',
+    note: 'Time updated by clinic from 12 Dec',
+    person: 'Mom (75)',
   },
   {
     id: '4',
-    day: '18',
-    month: 'DEC',
-    year: '2026',
-    weekday: 'Fri',
+    dateLabel: 'Fri, 18 Dec',
     time: '09:30 AM',
     status: 'Confirmed',
-    visitType: 'Child Vaccination',
     doctor: 'Dr. Sokunthea',
-    dept: 'Pediatrics',
+    specialty: 'Child Vaccination',
     hospital: 'National Pediatric',
     room: 'Vaccine Room 3',
     nssfFree: true,
-    feeLabel: 'NSSF Free (0 KHR)',
-    person: 'Child (7)',
+    feeText: '0 KHR • NSSF',
+    person: 'Dara (7)',
   },
   {
     id: '5',
-    day: '10',
-    month: 'NOV',
-    year: '2026',
-    weekday: 'Tue',
+    dateLabel: 'Tue, 10 Nov',
     time: '08:30 AM',
     status: 'Completed',
-    visitType: 'Outpatient Visit',
     doctor: 'Dr. Chan Dara',
-    dept: 'Cardiology',
+    specialty: 'Cardiology',
     hospital: 'Calmette Hospital',
-    room: 'Building B, Room 204',
+    room: 'Building B • Room 204',
     nssfFree: true,
-    feeLabel: 'Paid 0 KHR (NSSF)',
-    person: 'Myself',
+    feeText: 'Paid 0 KHR',
+    person: 'Me',
   },
   {
     id: '6',
-    day: '02',
-    month: 'OCT',
-    year: '2026',
-    weekday: 'Fri',
+    dateLabel: 'Fri, 02 Oct',
     time: '02:00 PM',
     status: 'Missed',
-    visitType: 'General Check-up',
     doctor: 'Dr. Mey Pisey',
-    dept: 'General Care',
+    specialty: 'General Care',
     hospital: 'Khmer-Soviet Hospital',
-    room: 'Building A, Room 108',
+    room: 'Building A • Room 108',
     nssfFree: true,
-    feeLabel: 'NSSF Free (0 KHR)',
-    person: 'Myself',
+    feeText: '0 KHR • NSSF',
+    person: 'Me',
   },
 ];
 
 export default function ScheduleScreen() {
   const insets = useSafeAreaInsets();
-  const [appts, setAppts] = useState<Appt[]>(INITIAL_APPTS);
-  const [person, setPerson] = useState<Person>('Myself');
-  const [showSwitchMenu, setShowSwitchMenu] = useState(false);
-  const [tab, setTab] = useState<Tab>('Upcoming');
-  const [voiceReminder, setVoiceReminder] = useState(true);
-  const [preRegistered, setPreRegistered] = useState(false);
+  const [visits, setVisits] = useState<Visit[]>(INITIAL_VISITS);
+  const [person, setPerson] = useState<Person>('Me');
+  const [tab, setTab] = useState<Tab>('Scheduled');
+  const [checkedIn, setCheckedIn] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(true);
 
   const [chatDoctor, setChatDoctor] = useState<string | null>(null);
   const [msgInput, setMsgInput] = useState('');
   const [messages, setMessages] = useState<{ from: 'doc' | 'me'; text: string }[]>([]);
 
-  const [bookModal, setBookModal] = useState(false);
-  const [selectedHospIdx, setSelectedHospIdx] = useState(0);
-  const [selectedDateIdx, setSelectedDateIdx] = useState(0);
-  const [selectedTimeIdx, setSelectedTimeIdx] = useState(0);
-  const [bookNote, setBookNote] = useState('');
+  const [bookOpen, setBookOpen] = useState(false);
+  const [clinicIdx, setClinicIdx] = useState(0);
+  const [dayIdx, setDayIdx] = useState(0);
+  const [timeIdx, setTimeIdx] = useState(0);
+  const [reason, setReason] = useState('');
 
-  const activeMeta = PERSON_META[person];
-  const chosenHosp = HOSPITAL_OPTIONS[selectedHospIdx];
-  const chosenDate = DATE_SLOTS[selectedDateIdx];
-  const chosenTime = TIME_SLOTS[selectedTimeIdx];
+  const activePerson = CARE_CIRCLE.find((c) => c.id === person) ?? CARE_CIRCLE[0];
+  const chosenClinic = CLINIC_CHOICES[clinicIdx];
 
-  const filtered = appts.filter((a) => {
-    if (a.person !== person) return false;
-    if (tab === 'Upcoming') return a.status === 'Confirmed' || a.status === 'Updated by Doctor';
-    if (tab === 'Past') return a.status === 'Completed';
-    return a.status === 'Missed';
+  const list = visits.filter((v) => {
+    if (v.person !== person) return false;
+    if (tab === 'Scheduled') return v.status === 'Confirmed' || v.status === 'Doctor Updated';
+    return v.status === 'Completed' || v.status === 'Missed';
   });
 
-  const sendMessage = () => {
+  const sendMsg = () => {
     const t = msgInput.trim();
     if (!t) return;
     setMessages((prev) => [
       ...prev,
       { from: 'me', text: t },
-      { from: 'doc', text: 'Received. Our clinic desk will review and update your schedule if needed.' },
+      { from: 'doc', text: 'Thank you! Our clinic nurse has received your message and will reply shortly.' },
     ]);
     setMsgInput('');
   };
 
-  const handleConfirmBooking = () => {
-    const newAppt: Appt = {
+  const confirmVisit = () => {
+    const newVisit: Visit = {
       id: String(Date.now()),
-      day: chosenDate.day,
-      month: chosenDate.month,
-      year: chosenDate.year,
-      weekday: chosenDate.weekday,
-      time: chosenTime,
+      dateLabel: DAY_SLOTS[dayIdx],
+      time: TIME_SLOTS[timeIdx],
       status: 'Confirmed',
-      visitType: 'Doctor Consultation',
-      doctor: chosenHosp.doctor,
-      dept: chosenHosp.dept,
-      hospital: chosenHosp.name,
-      room: chosenHosp.room,
-      nssfFree: chosenHosp.nssfFree,
-      feeLabel: chosenHosp.nssfFree ? 'NSSF Free (0 KHR)' : chosenHosp.fee,
-      note: bookNote.trim() || undefined,
+      doctor: chosenClinic.doctor,
+      specialty: chosenClinic.specialty,
+      hospital: chosenClinic.hospital,
+      room: chosenClinic.room,
+      nssfFree: chosenClinic.nssfFree,
+      feeText: chosenClinic.nssfFree ? '0 KHR • NSSF' : chosenClinic.finalFee,
+      note: reason.trim() || undefined,
       person,
     };
-    setAppts((prev) => [newAppt, ...prev]);
-    setTab('Upcoming');
-    setBookModal(false);
-    setBookNote('');
+    setVisits((prev) => [newVisit, ...prev]);
+    setTab('Scheduled');
+    setBookOpen(false);
+    setReason('');
     Alert.alert(
-      'Appointment Booked',
-      `${chosenHosp.name} (${chosenHosp.doctor})\n${chosenDate.weekday}, ${chosenDate.day} ${chosenDate.month} at ${chosenTime}\nFee: ${chosenHosp.fee}`
+      'Visit Confirmed',
+      `${chosenClinic.hospital} (${chosenClinic.doctor})\n${DAY_SLOTS[dayIdx]} • ${TIME_SLOTS[timeIdx]}\nFee: ${chosenClinic.finalFee}`
     );
-  };
-
-  const handleCancelAppt = (id: string, hospital: string) => {
-    setAppts((prev) => prev.filter((a) => a.id !== id));
-    Alert.alert('Appointment Cancelled', `Your visit at ${hospital} has been cancelled.`);
   };
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* HealthHub-style Clean Header */}
+      {/* Top Emerald Header */}
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Appointments</Text>
-        <View style={styles.nssfHeaderBadge}>
-          <Ionicons name="shield-checkmark" size={13} color="#D1FAE5" />
-          <Text style={styles.nssfHeaderTxt}>NSSF Active</Text>
+        <View>
+          <Text style={styles.headerTitle}>Visits & Queue</Text>
+          <Text style={styles.headerSub}>DIGITAL QUEUE • NSSF FREE PASS</Text>
         </View>
+        <TouchableOpacity style={styles.bookHeaderBtn} onPress={() => setBookOpen(true)}>
+          <Ionicons name="add" size={18} color={DEEP_GREEN} />
+          <Text style={styles.bookHeaderTxt}>Book Visit</Text>
+        </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
-        {/* HealthHub-style Patient Switcher Bar */}
-        <View style={styles.switcherCard}>
-          <TouchableOpacity
-            style={styles.switcherRow}
-            activeOpacity={0.75}
-            onPress={() => setShowSwitchMenu((v) => !v)}>
-            <View style={styles.personAvatar}>
-              <Ionicons name="person-outline" size={18} color={GREEN} />
+      <ScrollView contentContainerStyle={styles.scrollBody} showsVerticalScrollIndicator={false}>
+        {/* Care Circle Selector Pills */}
+        <ScrollView
+          horizontal
+          style={{ flexGrow: 0 }}
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.circleRow}>
+          {CARE_CIRCLE.map((c) => {
+            const active = c.id === person;
+            return (
+              <TouchableOpacity
+                key={c.id}
+                style={[styles.circlePill, active && styles.circlePillActive]}
+                onPress={() => setPerson(c.id)}>
+                <View style={[styles.circleAvatar, active && styles.circleAvatarActive]}>
+                  <Ionicons name={c.icon} size={15} color={active ? '#FFFFFF' : GREEN} />
+                </View>
+                <View>
+                  <Text style={[styles.circleName, active && { color: '#FFFFFF' }]}>{c.id}</Text>
+                  <Text style={[styles.circleTag, active && { color: '#D1FAE5' }]}>{c.tag}</Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+
+        {/* Signature CamHealth Digital Queue Ticket */}
+        <View style={styles.ticketCard}>
+          <View style={styles.ticketTop}>
+            <View style={styles.rowGap}>
+              <View style={styles.liveDot} />
+              <Text style={styles.ticketKicker}>LIVE CLINIC TICKET • CALMETTE</Text>
             </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.switcherName}>{activeMeta.fullName}</Text>
-              <Text style={styles.switcherId}>
-                {activeMeta.healthId} • {activeMeta.coverage}
+            <View style={styles.nssfPassPill}>
+              <Ionicons name="shield-checkmark" size={12} color="#166534" />
+              <Text style={styles.nssfPassTxt}>NSSF Free</Text>
+            </View>
+          </View>
+
+          <View style={styles.ticketMain}>
+            <View>
+              <Text style={styles.ticketNumber}>
+                {person === 'Mom (75)' ? '#08' : '#42'}
+              </Text>
+              <Text style={styles.ticketEta}>
+                {person === 'Mom (75)' ? 'Senior 65+ Priority • ~10 min' : 'Est. 2:15 PM • 3 ahead'}
               </Text>
             </View>
-            <View style={styles.switchBtn}>
-              <Text style={styles.switchTxt}>Switch</Text>
+            <TouchableOpacity
+              style={[styles.checkInPill, checkedIn && styles.checkInDone]}
+              onPress={() => setCheckedIn((v) => !v)}>
               <Ionicons
-                name={showSwitchMenu ? 'chevron-up' : 'chevron-down'}
+                name={checkedIn ? 'checkmark-circle' : 'qr-code-outline'}
                 size={15}
-                color={NAVY}
+                color={checkedIn ? GREEN : '#FFFFFF'}
               />
-            </View>
-          </TouchableOpacity>
+              <Text style={[styles.checkInTxt, checkedIn && { color: GREEN }]}>
+                {checkedIn ? 'Checked In' : 'Check In'}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
-          {showSwitchMenu ? (
-            <View style={styles.switchDropdown}>
-              {(['Myself', 'Mother (75)', 'Child (7)'] as Person[]).map((p) => {
-                const active = p === person;
-                return (
-                  <TouchableOpacity
-                    key={p}
-                    style={[styles.switchOption, active && styles.switchOptionActive]}
-                    onPress={() => {
-                      setPerson(p);
-                      setShowSwitchMenu(false);
-                    }}>
-                    <Text style={[styles.switchOptionTxt, active && { color: GREEN }]}>
-                      {PERSON_META[p].fullName} ({p})
-                    </Text>
-                    {active ? <Ionicons name="checkmark" size={16} color={GREEN} /> : null}
-                  </TouchableOpacity>
-                );
-              })}
+          {/* 3-Step Visual Journey */}
+          <View style={styles.stepRow}>
+            <View style={styles.stepItem}>
+              <View style={[styles.stepDot, styles.stepDotDone]} />
+              <Text style={styles.stepTxt}>NSSF Verified</Text>
             </View>
-          ) : null}
-
-          {/* Big HealthHub-style "+ Make new appointment" CTA */}
-          <TouchableOpacity
-            style={styles.makeApptBtn}
-            activeOpacity={0.85}
-            onPress={() => setBookModal(true)}>
-            <Ionicons name="add-circle-outline" size={20} color="#FFFFFF" />
-            <Text style={styles.makeApptTxt}>Make new appointment</Text>
-          </TouchableOpacity>
+            <View style={styles.stepLine} />
+            <View style={styles.stepItem}>
+              <View style={[styles.stepDot, checkedIn ? styles.stepDotDone : styles.stepDotActive]} />
+              <Text style={styles.stepTxt}>{checkedIn ? 'In Queue' : 'Waiting'}</Text>
+            </View>
+            <View style={styles.stepLine} />
+            <View style={styles.stepItem}>
+              <View style={styles.stepDot} />
+              <Text style={styles.stepTxt}>Meet Doctor</Text>
+            </View>
+          </View>
         </View>
 
-        {/* HealthHub-style Underline Tabs */}
-        <View style={styles.tabRow}>
-          {(['Upcoming', 'Missed', 'Past'] as Tab[]).map((t) => {
+        {/* Clean 2-Tab Switcher */}
+        <View style={styles.segWrap}>
+          {(['Scheduled', 'History'] as Tab[]).map((t) => {
             const active = tab === t;
             return (
               <TouchableOpacity
                 key={t}
-                onPress={() => setTab(t)}
-                style={[styles.tabBtn, active && styles.tabBtnActive]}>
-                <Text style={[styles.tabTxt, active && styles.tabTxtActive]}>{t}</Text>
+                style={[styles.segBtn, active && styles.segBtnActive]}
+                onPress={() => setTab(t)}>
+                <Text style={[styles.segTxt, active && styles.segTxtActive]}>{t}</Text>
               </TouchableOpacity>
             );
           })}
         </View>
 
-        {/* Live Queue Banner (shown on Upcoming) */}
-        {tab === 'Upcoming' ? (
-          <View style={styles.queueCard}>
-            <View style={styles.rowBetween}>
-              <View style={styles.rowGap}>
-                <Ionicons name="pulse-outline" size={16} color={GREEN} />
-                <Text style={styles.queueLabel}>Live Queue • Calmette</Text>
-              </View>
-              {person === 'Mother (75)' ? (
-                <View style={styles.priorityPill}>
-                  <Text style={styles.priorityTxt}>Senior 65+ Priority</Text>
-                </View>
-              ) : (
-                <Text style={styles.servingTxt}>Now Serving: #39</Text>
-              )}
-            </View>
-
-            <View style={styles.rowBetween}>
-              <Text style={styles.queueNum}>
-                {person === 'Mother (75)' ? '#08 • Priority' : '#42 • Est. 2:15 PM'}
-              </Text>
-              <TouchableOpacity
-                style={[styles.checkInBtn, preRegistered && styles.checkInDone]}
-                onPress={() => setPreRegistered(true)}>
-                <Text style={[styles.checkInTxt, preRegistered && { color: GREEN }]}>
-                  {preRegistered ? 'Checked In ✓' : 'Pre-Register'}
-                </Text>
-              </TouchableOpacity>
-            </View>
-
-            <View style={styles.progressTrack}>
-              <View
-                style={[styles.progressFill, { width: person === 'Mother (75)' ? '88%' : '76%' }]}
-              />
-            </View>
-          </View>
-        ) : null}
-
-        {/* Appointment Cards */}
-        {filtered.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Ionicons name="calendar-clear-outline" size={32} color="#94A3B8" />
-            <Text style={styles.emptyTxt}>No {tab.toLowerCase()} appointments for {person}</Text>
+        {/* Visit Cards */}
+        {list.length === 0 ? (
+          <View style={styles.emptyBox}>
+            <Ionicons name="calendar-outline" size={30} color="#94A3B8" />
+            <Text style={styles.emptyTxt}>No {tab.toLowerCase()} visits for {activePerson.name}</Text>
           </View>
         ) : (
-          filtered.map((a) => {
-            const isUpdated = a.status === 'Updated by Doctor';
-            const isMissed = a.status === 'Missed';
+          list.map((v) => {
+            const isUpdated = v.status === 'Doctor Updated';
+            const isMissed = v.status === 'Missed';
             return (
-              <View key={a.id} style={styles.card}>
-                {/* Top Date + Clinic Info Row (HealthHub style) */}
-                <View style={styles.cardMainRow}>
-                  <View style={[styles.dateBox, isMissed && { backgroundColor: '#FEF2F2' }]}>
-                    <Text style={[styles.dateDay, isMissed && { color: '#B91C1C' }]}>{a.day}</Text>
-                    <Text style={[styles.dateMonth, isMissed && { color: '#B91C1C' }]}>{a.month}</Text>
-                    <Text style={styles.dateYear}>{a.year}</Text>
-                  </View>
-
-                  <View style={{ flex: 1, gap: 2 }}>
-                    <View style={styles.rowBetween}>
-                      <Text style={styles.hospitalName}>{a.hospital}</Text>
-                      <TouchableOpacity
-                        style={styles.calIconBtn}
-                        onPress={() =>
-                          Alert.alert('Saved to Calendar', `${a.hospital} on ${a.day} ${a.month} at ${a.time}`)
-                        }>
-                        <Ionicons name="calendar-outline" size={16} color={GREEN} />
-                      </TouchableOpacity>
-                    </View>
-                    <Text style={styles.timeBlue}>
-                      {a.weekday}, {a.time}
-                    </Text>
-                    <Text style={styles.docLine}>
-                      {a.visitType} • {a.doctor}
-                    </Text>
-                    <Text style={styles.roomTxt}>{a.room}</Text>
-                  </View>
-                </View>
-
-                {/* NSSF Free Coverage Badge Row */}
-                <View style={styles.feeRow}>
-                  <View style={a.nssfFree ? styles.nssfFreePill : styles.privateFeePill}>
-                    <Ionicons
-                      name={a.nssfFree ? 'checkmark-circle' : 'card-outline'}
-                      size={14}
-                      color={a.nssfFree ? '#166534' : '#92400E'}
-                    />
-                    <Text style={a.nssfFree ? styles.nssfFreeTxt : styles.privateFeeTxt}>
-                      {a.feeLabel}
+              <View key={v.id} style={styles.visitCard}>
+                <View style={styles.rowBetween}>
+                  <View style={styles.datePill}>
+                    <Ionicons name="time-outline" size={13} color={GREEN} />
+                    <Text style={styles.datePillTxt}>
+                      {v.dateLabel} • {v.time}
                     </Text>
                   </View>
-                  <View style={isUpdated ? styles.bluePill : isMissed ? styles.redPill : styles.greenPill}>
-                    <Text style={isUpdated ? styles.blueTxt : isMissed ? styles.redTxt : styles.greenTxt}>
-                      {a.status}
+                  <View
+                    style={
+                      isUpdated
+                        ? styles.blueBadge
+                        : isMissed
+                          ? styles.redBadge
+                          : styles.greenBadge
+                    }>
+                    <Text
+                      style={
+                        isUpdated
+                          ? styles.blueBadgeTxt
+                          : isMissed
+                            ? styles.redBadgeTxt
+                            : styles.greenBadgeTxt
+                      }>
+                      {v.status}
                     </Text>
                   </View>
                 </View>
 
-                {/* HealthHub-style Mint Notice Box */}
-                <View style={styles.noticeBox}>
-                  <Text style={styles.noticeTxt}>
-                    {a.note
-                      ? a.note
-                      : a.nssfFree
-                        ? 'Your NSSF card covers this consultation (0 KHR). If you are late, consultation is subject to doctor availability.'
-                        : 'Private clinic rate applies. Please arrive 15 minutes early for registration.'}
+                <View style={styles.visitBody}>
+                  <Text style={styles.docTitle}>
+                    {v.doctor} <Text style={styles.specSub}>• {v.specialty}</Text>
+                  </Text>
+                  <Text style={styles.hospLine}>
+                    {v.hospital} ({v.room})
                   </Text>
                 </View>
 
-                {/* Action Row: Message Doctor + Cancel / Book Again */}
-                <View style={styles.actionRow}>
-                  <TouchableOpacity
-                    style={styles.msgBtn}
-                    onPress={() => {
-                      setChatDoctor(a.doctor);
-                      setMessages([
-                        { from: 'doc', text: `Hello, this is ${a.doctor}'s clinic desk at ${a.hospital}. How can we help?` },
-                      ]);
-                    }}>
-                    <Ionicons name="chatbubble-ellipses-outline" size={16} color={GREEN} />
-                    <Text style={styles.msgBtnTxt}>Message Doctor</Text>
-                  </TouchableOpacity>
+                {v.note ? (
+                  <View style={styles.noteStrip}>
+                    <Ionicons name="information-circle-outline" size={14} color="#B45309" />
+                    <Text style={styles.noteStripTxt}>{v.note}</Text>
+                  </View>
+                ) : null}
 
-                  {tab === 'Upcoming' ? (
+                <View style={styles.visitFooter}>
+                  <View style={v.nssfFree ? styles.freeTag : styles.paidTag}>
+                    <Ionicons
+                      name={v.nssfFree ? 'checkmark-circle' : 'card-outline'}
+                      size={13}
+                      color={v.nssfFree ? '#166534' : '#92400E'}
+                    />
+                    <Text style={v.nssfFree ? styles.freeTagTxt : styles.paidTagTxt}>
+                      {v.feeText}
+                    </Text>
+                  </View>
+
+                  <View style={styles.rowGap}>
                     <TouchableOpacity
-                      style={styles.cancelBtn}
-                      onPress={() => handleCancelAppt(a.id, a.hospital)}>
-                      <Text style={styles.cancelBtnTxt}>Cancel</Text>
+                      style={styles.msgPillBtn}
+                      onPress={() => {
+                        setChatDoctor(v.doctor);
+                        setMessages([
+                          {
+                            from: 'doc',
+                            text: `Hello, this is ${v.doctor}'s desk at ${v.hospital}. How can we assist you?`,
+                          },
+                        ]);
+                      }}>
+                      <Ionicons name="chatbubble-ellipses-outline" size={14} color={GREEN} />
+                      <Text style={styles.msgPillTxt}>Message</Text>
                     </TouchableOpacity>
-                  ) : (
                     <TouchableOpacity
-                      style={styles.rebookBtn}
-                      onPress={() => setBookModal(true)}>
-                      <Text style={styles.rebookBtnTxt}>Book Again</Text>
+                      style={styles.calMiniBtn}
+                      onPress={() =>
+                        Alert.alert('Saved to Calendar', `${v.doctor} • ${v.dateLabel} at ${v.time}`)
+                      }>
+                      <Ionicons name="calendar-outline" size={16} color={NAVY} />
                     </TouchableOpacity>
-                  )}
+                  </View>
                 </View>
               </View>
             );
           })
         )}
 
-        {/* Khmer Voice Reminder Toggle */}
-        <View style={styles.voiceCard}>
-          <Ionicons name="volume-high-outline" size={20} color={GREEN} />
-          <View style={{ flex: 1 }}>
-            <Text style={styles.voiceTitle}>Khmer Voice Reminders</Text>
-            <Text style={styles.voiceSub}>Alerts 1 day before & 3 patients before your turn</Text>
+        {/* Khmer Voice Alert Switch */}
+        <View style={styles.voiceRowCard}>
+          <View style={styles.voiceIcon}>
+            <Ionicons name="volume-high-outline" size={18} color={GREEN} />
           </View>
-          <Switch value={voiceReminder} onValueChange={setVoiceReminder} trackColor={{ true: GREEN }} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.voiceTitle}>Khmer Voice Queue Alerts</Text>
+            <Text style={styles.voiceSub}>Speaks aloud when 3 patients remain before your turn</Text>
+          </View>
+          <Switch value={voiceOn} onValueChange={setVoiceOn} trackColor={{ true: GREEN }} />
         </View>
       </ScrollView>
 
       {/* Message Doctor Modal */}
       <Modal visible={chatDoctor !== null} animationType="slide" onRequestClose={() => setChatDoctor(null)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: '#F3F7F5' }} edges={['top']}>
-          <View style={styles.modalHeader}>
-            <Text style={styles.modalTitle}>{chatDoctor}</Text>
+          <View style={styles.modalBar}>
+            <Text style={styles.modalBarTitle}>{chatDoctor}</Text>
             <TouchableOpacity onPress={() => setChatDoctor(null)}>
               <Ionicons name="close" size={24} color="#FFFFFF" />
             </TouchableOpacity>
@@ -507,161 +469,119 @@ export default function ScheduleScreen() {
               </View>
             ))}
           </ScrollView>
-          <View style={[styles.inputRow, { paddingBottom: Math.max(insets.bottom, 14) }]}>
+          <View style={[styles.chatInputBar, { paddingBottom: Math.max(insets.bottom, 14) }]}>
             <TextInput
               value={msgInput}
               onChangeText={setMsgInput}
-              placeholder="Write a message to your doctor..."
+              placeholder="Ask the clinic or doctor..."
               placeholderTextColor="#64748B"
-              style={styles.input}
+              style={styles.chatInput}
             />
-            <TouchableOpacity style={styles.sendBtn} onPress={sendMessage}>
+            <TouchableOpacity style={styles.chatSendBtn} onPress={sendMsg}>
               <Ionicons name="send" size={16} color="#FFFFFF" />
             </TouchableOpacity>
           </View>
         </SafeAreaView>
       </Modal>
 
-      {/* Make New Appointment Booking Modal (with NSSF = Free) */}
-      <Modal visible={bookModal} animationType="slide" onRequestClose={() => setBookModal(false)}>
+      {/* Book Visit Modal */}
+      <Modal visible={bookOpen} animationType="slide" onRequestClose={() => setBookOpen(false)}>
         <SafeAreaView style={{ flex: 1, backgroundColor: GREEN }} edges={['top']}>
-          <View style={styles.modalHeader}>
-            <TouchableOpacity onPress={() => setBookModal(false)} hitSlop={10}>
+          <View style={styles.modalBar}>
+            <TouchableOpacity onPress={() => setBookOpen(false)} hitSlop={10}>
               <Ionicons name="chevron-back" size={24} color="#FFFFFF" />
             </TouchableOpacity>
-            <Text style={styles.modalTitle}>Book Appointment</Text>
+            <Text style={styles.modalBarTitle}>Book Doctor Visit</Text>
             <View style={{ width: 24 }} />
           </View>
 
           <ScrollView
             style={{ flex: 1, backgroundColor: '#F4F7F6' }}
-            contentContainerStyle={styles.bookScroll}>
-            {/* Patient Banner */}
-            <View style={styles.bookPatientBanner}>
-              <Ionicons name="person-circle-outline" size={22} color={GREEN} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.bookBannerTitle}>Booking for: {activeMeta.fullName}</Text>
-                <Text style={styles.bookBannerSub}>{activeMeta.coverage}</Text>
-              </View>
-              <View style={styles.nssfVerifyTag}>
-                <Text style={styles.nssfVerifyTxt}>NSSF ✓</Text>
-              </View>
+            contentContainerStyle={styles.bookBody}>
+            <View style={styles.patientStrip}>
+              <Ionicons name="shield-checkmark" size={18} color={GREEN} />
+              <Text style={styles.patientStripTxt}>
+                Patient: {activePerson.name} • {activePerson.tag}
+              </Text>
             </View>
 
-            {/* 1. Select Hospital */}
-            <Text style={styles.bookSecTitle}>1. Select Hospital / Clinic</Text>
-            <View style={styles.hospGrid}>
-              {HOSPITAL_OPTIONS.map((h, idx) => {
-                const active = idx === selectedHospIdx;
+            <Text style={styles.secLabel}>Choose Hospital & Doctor</Text>
+            <View style={{ gap: 8 }}>
+              {CLINIC_CHOICES.map((c, idx) => {
+                const active = idx === clinicIdx;
                 return (
                   <TouchableOpacity
-                    key={h.name}
-                    style={[styles.hospOption, active && styles.hospOptionActive]}
-                    onPress={() => setSelectedHospIdx(idx)}>
+                    key={c.hospital}
+                    style={[styles.clinicCard, active && styles.clinicCardActive]}
+                    onPress={() => setClinicIdx(idx)}>
                     <View style={styles.rowBetween}>
-                      <Text style={[styles.hospOptTitle, active && { color: GREEN }]}>{h.name}</Text>
-                      <View style={h.nssfFree ? styles.nssfFreePill : styles.privateFeePill}>
-                        <Text style={h.nssfFree ? styles.nssfFreeTxt : styles.privateFeeTxt}>
-                          {h.nssfFree ? 'NSSF FREE' : h.fee}
+                      <Text style={[styles.clinicTitle, active && { color: GREEN }]}>{c.hospital}</Text>
+                      <View style={c.nssfFree ? styles.freeTag : styles.paidTag}>
+                        <Text style={c.nssfFree ? styles.freeTagTxt : styles.paidTagTxt}>
+                          {c.nssfFree ? 'FREE • NSSF' : c.finalFee}
                         </Text>
                       </View>
                     </View>
-                    <Text style={styles.hospOptSub}>
-                      {h.doctor} • {h.dept}
+                    <Text style={styles.clinicMeta}>
+                      {c.doctor} ({c.specialty}) • {c.waitEst}
                     </Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
-            {/* 2. Select Date */}
-            <Text style={styles.bookSecTitle}>2. Choose Date</Text>
-            <View style={styles.slotRow}>
-              {DATE_SLOTS.map((d, idx) => {
-                const active = idx === selectedDateIdx;
+            <Text style={styles.secLabel}>Select Day</Text>
+            <View style={styles.chipWrap}>
+              {DAY_SLOTS.map((d, i) => {
+                const active = i === dayIdx;
                 return (
                   <TouchableOpacity
-                    key={d.day}
+                    key={d}
                     style={[styles.slotChip, active && styles.slotChipActive]}
-                    onPress={() => setSelectedDateIdx(idx)}>
-                    <Text style={[styles.slotChipTxt, active && { color: '#FFFFFF' }]}>
-                      {d.weekday}, {d.day} {d.month}
-                    </Text>
+                    onPress={() => setDayIdx(i)}>
+                    <Text style={[styles.slotTxt, active && { color: '#FFFFFF' }]}>{d}</Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
-            {/* 3. Select Time */}
-            <Text style={styles.bookSecTitle}>3. Choose Time</Text>
-            <View style={styles.slotRow}>
-              {TIME_SLOTS.map((t, idx) => {
-                const active = idx === selectedTimeIdx;
+            <Text style={styles.secLabel}>Select Time</Text>
+            <View style={styles.chipWrap}>
+              {TIME_SLOTS.map((t, i) => {
+                const active = i === timeIdx;
                 return (
                   <TouchableOpacity
                     key={t}
                     style={[styles.slotChip, active && styles.slotChipActive]}
-                    onPress={() => setSelectedTimeIdx(idx)}>
-                    <Text style={[styles.slotChipTxt, active && { color: '#FFFFFF' }]}>{t}</Text>
+                    onPress={() => setTimeIdx(i)}>
+                    <Text style={[styles.slotTxt, active && { color: '#FFFFFF' }]}>{t}</Text>
                   </TouchableOpacity>
                 );
               })}
             </View>
 
-            {/* 4. Optional Note */}
-            <Text style={styles.bookSecTitle}>4. Symptoms / Note (Optional)</Text>
+            <Text style={styles.secLabel}>Note for Doctor (Optional)</Text>
             <TextInput
-              value={bookNote}
-              onChangeText={setBookNote}
-              style={styles.bookInput}
-              placeholder="e.g., Follow-up blood pressure check"
+              value={reason}
+              onChangeText={setReason}
+              style={styles.noteInput}
+              placeholder="e.g., Blood pressure check-up or refill"
               placeholderTextColor="#94A3B8"
             />
-
-            {/* Consultation Fee Summary (HealthHub Total Amount style) */}
-            <View style={styles.feeSummaryCard}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.feeSummaryLabel}>Standard Consultation</Text>
-                <Text
-                  style={[
-                    styles.feeSummaryVal,
-                    chosenHosp.nssfFree && { textDecorationLine: 'line-through', color: '#94A3B8' },
-                  ]}>
-                  {chosenHosp.regularFee}
-                </Text>
-              </View>
-              {chosenHosp.nssfFree ? (
-                <View style={styles.rowBetween}>
-                  <Text style={[styles.feeSummaryLabel, { color: GREEN }]}>
-                    NSSF Card Benefit (CamDX)
-                  </Text>
-                  <Text style={[styles.feeSummaryVal, { color: GREEN }]}>
-                    -{chosenHosp.regularFee}
-                  </Text>
-                </View>
-              ) : null}
-              <View style={styles.divider} />
-              <View style={styles.rowBetween}>
-                <Text style={styles.totalLabel}>Total Amount</Text>
-                <Text style={[styles.totalValue, chosenHosp.nssfFree && { color: GREEN }]}>
-                  {chosenHosp.fee}
-                </Text>
-              </View>
-            </View>
           </ScrollView>
 
-          {/* Bottom Confirm Bar */}
-          <View
-            style={[
-              styles.bookBottomBar,
-              { paddingBottom: Math.max(insets.bottom, 14) },
-            ]}>
+          {/* Bottom Fee & Confirm Bar */}
+          <View style={[styles.bookFooter, { paddingBottom: Math.max(insets.bottom, 14) }]}>
             <View>
-              <Text style={styles.bottomTotalLabel}>Total Amount</Text>
-              <Text style={styles.bottomTotalVal}>{chosenHosp.fee}</Text>
+              <Text style={styles.footerLabel}>
+                {chosenClinic.nssfFree ? `Standard ${chosenClinic.regularFee} waived` : 'Clinic Consultation'}
+              </Text>
+              <Text style={[styles.footerPrice, !chosenClinic.nssfFree && { color: NAVY }]}>
+                {chosenClinic.finalFee}
+              </Text>
             </View>
-            <TouchableOpacity style={styles.confirmBookBtn} onPress={handleConfirmBooking}>
-              <Text style={styles.confirmBookTxt}>Confirm Booking</Text>
+            <TouchableOpacity style={styles.confirmBtn} onPress={confirmVisit}>
+              <Text style={styles.confirmBtnTxt}>Confirm Visit</Text>
             </TouchableOpacity>
           </View>
         </SafeAreaView>
@@ -681,114 +601,117 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   headerTitle: { fontSize: 20, fontWeight: '800', color: '#FFFFFF' },
-  nssfHeaderBadge: {
+  headerSub: { fontSize: 10, fontWeight: '700', color: '#D1FAE5', letterSpacing: 0.7, marginTop: 2 },
+  bookHeaderBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    backgroundColor: '#065F46',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
+    gap: 4,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 12,
+    paddingVertical: 7,
     borderRadius: 20,
   },
-  nssfHeaderTxt: { fontSize: 11, fontWeight: '700', color: '#D1FAE5' },
+  bookHeaderTxt: { fontSize: 12, fontWeight: '800', color: DEEP_GREEN },
 
-  container: { flexGrow: 1, backgroundColor: '#F3F7F5', paddingBottom: 28 },
+  scrollBody: { flexGrow: 1, backgroundColor: '#F3F7F5', padding: 16, gap: 14, paddingBottom: 30 },
 
-  switcherCard: {
+  circleRow: { gap: 10 },
+  circlePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
     backgroundColor: '#FFFFFF',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
   },
-  switcherRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  personAvatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+  circlePillActive: { backgroundColor: GREEN, borderColor: GREEN },
+  circleAvatar: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     backgroundColor: '#ECFDF5',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  switcherName: { fontSize: 14, fontWeight: '800', color: NAVY },
-  switcherId: { fontSize: 11, color: '#64748B', marginTop: 1 },
-  switchBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4, paddingHorizontal: 8 },
-  switchTxt: { fontSize: 13, fontWeight: '700', color: NAVY },
-  switchDropdown: {
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
+  circleAvatarActive: { backgroundColor: '#046C4E' },
+  circleName: { fontSize: 13, fontWeight: '800', color: NAVY },
+  circleTag: { fontSize: 10, fontWeight: '600', color: '#64748B' },
+
+  ticketCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 18,
+    padding: 15,
     borderWidth: 1,
-    borderColor: '#E2E8F0',
-    overflow: 'hidden',
+    borderColor: '#A7F3D0',
+    gap: 12,
+    shadowColor: '#057A55',
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
-  switchOption: {
+  ticketTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  rowGap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#10B981' },
+  ticketKicker: { fontSize: 10, fontWeight: '800', color: GREEN, letterSpacing: 0.6 },
+  nssfPassPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: '#DCFCE7',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 10,
+  },
+  nssfPassTxt: { fontSize: 10, fontWeight: '800', color: '#166534' },
+  ticketMain: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  ticketNumber: { fontSize: 28, fontWeight: '900', color: NAVY, lineHeight: 32 },
+  ticketEta: { fontSize: 12, fontWeight: '600', color: '#475569', marginTop: 2 },
+  checkInPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: GREEN,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 12,
+  },
+  checkInDone: { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: GREEN },
+  checkInTxt: { fontSize: 12, fontWeight: '800', color: '#FFFFFF' },
+
+  stepRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
-  },
-  switchOptionActive: { backgroundColor: '#ECFDF5' },
-  switchOptionTxt: { fontSize: 13, fontWeight: '600', color: NAVY },
-
-  makeApptBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    backgroundColor: DARK_TEAL,
+    backgroundColor: '#F8FAFC',
     borderRadius: 10,
-    paddingVertical: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
   },
-  makeApptTxt: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+  stepItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  stepDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#CBD5E1' },
+  stepDotDone: { backgroundColor: GREEN },
+  stepDotActive: { backgroundColor: '#F59E0B' },
+  stepTxt: { fontSize: 11, fontWeight: '700', color: '#334155' },
+  stepLine: { flex: 1, height: 1.5, backgroundColor: '#CBD5E1', marginHorizontal: 6 },
 
-  tabRow: {
+  segWrap: {
     flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#E2E8F0',
+    backgroundColor: '#E2E8F0',
+    borderRadius: 12,
+    padding: 3,
   },
-  tabBtn: {
-    flex: 1,
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabBtnActive: { borderBottomColor: GREEN },
-  tabTxt: { fontSize: 13, fontWeight: '700', color: '#64748B' },
-  tabTxtActive: { color: NAVY },
+  segBtn: { flex: 1, paddingVertical: 8, borderRadius: 10, alignItems: 'center' },
+  segBtnActive: { backgroundColor: '#FFFFFF' },
+  segTxt: { fontSize: 13, fontWeight: '700', color: '#64748B' },
+  segTxtActive: { color: NAVY },
 
-  queueCard: {
+  emptyBox: {
     backgroundColor: '#FFFFFF',
-    marginHorizontal: 16,
-    marginTop: 14,
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#A7F3D0',
-    gap: 8,
-  },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
-  rowGap: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  queueLabel: { fontSize: 12, fontWeight: '700', color: GREEN },
-  servingTxt: { fontSize: 11, fontWeight: '700', color: '#64748B' },
-  priorityPill: { backgroundColor: '#ECFDF5', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  priorityTxt: { fontSize: 11, fontWeight: '700', color: GREEN },
-  queueNum: { fontSize: 19, fontWeight: '800', color: NAVY },
-  checkInBtn: { backgroundColor: GREEN, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 8 },
-  checkInDone: { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: GREEN },
-  checkInTxt: { color: '#FFFFFF', fontSize: 12, fontWeight: '700' },
-  progressTrack: { height: 6, backgroundColor: '#E2E8F0', borderRadius: 4, overflow: 'hidden' },
-  progressFill: { height: '100%', backgroundColor: GREEN, borderRadius: 4 },
-
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-    margin: 16,
     borderRadius: 16,
     padding: 28,
     alignItems: 'center',
@@ -798,130 +721,119 @@ const styles = StyleSheet.create({
   },
   emptyTxt: { fontSize: 13, color: '#64748B', fontWeight: '600' },
 
-  card: {
+  visitCard: {
     backgroundColor: '#FFFFFF',
-    marginHorizontal: 16,
-    marginTop: 12,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     gap: 10,
   },
-  cardMainRow: { flexDirection: 'row', gap: 12, alignItems: 'flex-start' },
-  dateBox: {
-    width: 52,
-    paddingVertical: 7,
-    borderRadius: 10,
-    backgroundColor: '#ECFDF5',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dateDay: { fontSize: 18, fontWeight: '800', color: NAVY },
-  dateMonth: { fontSize: 10, fontWeight: '800', color: GREEN },
-  dateYear: { fontSize: 9, fontWeight: '600', color: '#64748B' },
-  hospitalName: { fontSize: 15, fontWeight: '800', color: NAVY, flex: 1 },
-  calIconBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
-    backgroundColor: '#ECFDF5',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  timeBlue: { fontSize: 13, fontWeight: '700', color: '#0284C7' },
-  docLine: { fontSize: 13, fontWeight: '600', color: '#334155', marginTop: 2 },
-  roomTxt: { fontSize: 11, color: '#64748B' },
-
-  feeRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  nssfFreePill: {
+  datePill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    backgroundColor: '#ECFDF5',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  datePillTxt: { fontSize: 11, fontWeight: '800', color: GREEN },
+  greenBadge: { backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  greenBadgeTxt: { fontSize: 10, fontWeight: '800', color: '#166534' },
+  blueBadge: { backgroundColor: '#E0F2FE', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  blueBadgeTxt: { fontSize: 10, fontWeight: '800', color: '#0369A1' },
+  redBadge: { backgroundColor: '#FEE2E2', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
+  redBadgeTxt: { fontSize: 10, fontWeight: '800', color: '#B91C1C' },
+
+  visitBody: { gap: 2 },
+  docTitle: { fontSize: 16, fontWeight: '800', color: NAVY },
+  specSub: { fontSize: 13, fontWeight: '600', color: '#64748B' },
+  hospLine: { fontSize: 12, color: '#475569', fontWeight: '600' },
+
+  noteStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FFFBEB',
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 8,
+  },
+  noteStripTxt: { fontSize: 11, fontWeight: '600', color: '#92400E', flex: 1 },
+
+  visitFooter: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  freeTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: '#DCFCE7',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  nssfFreeTxt: { fontSize: 11, fontWeight: '800', color: '#166534' },
-  privateFeePill: {
+  freeTagTxt: { fontSize: 11, fontWeight: '800', color: '#166534' },
+  paidTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     backgroundColor: '#FEF3C7',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
   },
-  privateFeeTxt: { fontSize: 11, fontWeight: '800', color: '#92400E' },
+  paidTagTxt: { fontSize: 11, fontWeight: '800', color: '#92400E' },
 
-  greenPill: { backgroundColor: '#ECFDF5', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  greenTxt: { color: GREEN, fontSize: 10, fontWeight: '700' },
-  bluePill: { backgroundColor: '#E0F2FE', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  blueTxt: { color: '#0369A1', fontSize: 10, fontWeight: '700' },
-  redPill: { backgroundColor: '#FEE2E2', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  redTxt: { color: '#B91C1C', fontSize: 10, fontWeight: '700' },
-
-  noticeBox: {
-    backgroundColor: '#EFFAF5',
-    borderRadius: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: '#D1FAE5',
-  },
-  noticeTxt: { fontSize: 11, color: '#334155', lineHeight: 16 },
-
-  actionRow: { flexDirection: 'row', gap: 10 },
-  msgBtn: {
-    flex: 1,
+  msgPillBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
+    gap: 5,
     backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#A7F3D0',
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     borderRadius: 10,
   },
-  msgBtnTxt: { color: GREEN, fontWeight: '700', fontSize: 13 },
-  cancelBtn: {
-    flex: 1,
+  msgPillTxt: { fontSize: 12, fontWeight: '700', color: GREEN },
+  calMiniBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 10,
+    backgroundColor: '#F1F5F9',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#CBD5E1',
-    paddingVertical: 10,
-    borderRadius: 10,
   },
-  cancelBtnTxt: { color: NAVY, fontWeight: '700', fontSize: 13 },
-  rebookBtn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: DARK_TEAL,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  rebookBtnTxt: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
 
-  voiceCard: {
+  voiceRowCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
     backgroundColor: '#FFFFFF',
-    marginHorizontal: 16,
-    marginTop: 14,
     borderRadius: 16,
     padding: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
   },
+  voiceIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: '#ECFDF5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   voiceTitle: { fontSize: 14, fontWeight: '700', color: NAVY },
   voiceSub: { fontSize: 11, color: '#64748B', marginTop: 1 },
 
-  modalHeader: {
+  modalBar: {
     backgroundColor: GREEN,
     paddingHorizontal: 16,
     paddingVertical: 14,
@@ -929,7 +841,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  modalTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
+  modalBarTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
   docBubble: {
     alignSelf: 'flex-start',
     maxWidth: '82%',
@@ -942,7 +854,7 @@ const styles = StyleSheet.create({
   meBubble: { alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: GREEN, padding: 12, borderRadius: 14 },
   docTxt: { fontSize: 14, color: NAVY },
   meTxt: { fontSize: 14, color: '#FFFFFF' },
-  inputRow: {
+  chatInputBar: {
     flexDirection: 'row',
     gap: 8,
     padding: 14,
@@ -950,7 +862,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderColor: '#E2E8F0',
   },
-  input: {
+  chatInput: {
     flex: 1,
     backgroundColor: '#F8FAFC',
     borderRadius: 12,
@@ -961,39 +873,35 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: NAVY,
   },
-  sendBtn: { backgroundColor: GREEN, width: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  chatSendBtn: { backgroundColor: GREEN, width: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 
-  bookScroll: { padding: 16, gap: 12, paddingBottom: 24 },
-  bookPatientBanner: {
+  bookBody: { padding: 16, gap: 12, paddingBottom: 24 },
+  patientStrip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    backgroundColor: '#FFFFFF',
-    padding: 14,
-    borderRadius: 14,
+    gap: 8,
+    backgroundColor: '#ECFDF5',
     borderWidth: 1,
     borderColor: '#A7F3D0',
-  },
-  bookBannerTitle: { fontSize: 14, fontWeight: '800', color: NAVY },
-  bookBannerSub: { fontSize: 11, color: GREEN, fontWeight: '600', marginTop: 2 },
-  nssfVerifyTag: { backgroundColor: '#DCFCE7', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
-  nssfVerifyTxt: { fontSize: 11, fontWeight: '800', color: '#166534' },
-
-  bookSecTitle: { fontSize: 13, fontWeight: '800', color: NAVY, marginTop: 4 },
-  hospGrid: { gap: 8 },
-  hospOption: {
-    backgroundColor: '#FFFFFF',
     borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  patientStripTxt: { fontSize: 12, fontWeight: '700', color: DEEP_GREEN },
+  secLabel: { fontSize: 13, fontWeight: '800', color: NAVY, marginTop: 4 },
+  clinicCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
     padding: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     gap: 4,
   },
-  hospOptionActive: { borderColor: GREEN, borderWidth: 1.5, backgroundColor: '#F0FDF4' },
-  hospOptTitle: { fontSize: 14, fontWeight: '800', color: NAVY },
-  hospOptSub: { fontSize: 12, color: '#64748B' },
+  clinicCardActive: { borderColor: GREEN, borderWidth: 1.5, backgroundColor: '#F0FDF4' },
+  clinicTitle: { fontSize: 14, fontWeight: '800', color: NAVY },
+  clinicMeta: { fontSize: 12, color: '#64748B' },
 
-  slotRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   slotChip: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
@@ -1003,9 +911,9 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
   },
   slotChipActive: { backgroundColor: GREEN, borderColor: GREEN },
-  slotChipTxt: { fontSize: 12, fontWeight: '700', color: NAVY },
+  slotTxt: { fontSize: 12, fontWeight: '700', color: NAVY },
 
-  bookInput: {
+  noteInput: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
     borderColor: '#CBD5E1',
@@ -1016,22 +924,7 @@ const styles = StyleSheet.create({
     color: NAVY,
   },
 
-  feeSummaryCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 8,
-    marginTop: 4,
-  },
-  feeSummaryLabel: { fontSize: 13, color: '#64748B', fontWeight: '600' },
-  feeSummaryVal: { fontSize: 13, color: NAVY, fontWeight: '700' },
-  divider: { height: 1, backgroundColor: '#E2E8F0' },
-  totalLabel: { fontSize: 15, fontWeight: '800', color: NAVY },
-  totalValue: { fontSize: 17, fontWeight: '800', color: NAVY },
-
-  bookBottomBar: {
+  bookFooter: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1041,13 +934,13 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: '#E2E8F0',
   },
-  bottomTotalLabel: { fontSize: 11, color: '#64748B', fontWeight: '600' },
-  bottomTotalVal: { fontSize: 18, fontWeight: '800', color: GREEN },
-  confirmBookBtn: {
-    backgroundColor: DARK_TEAL,
+  footerLabel: { fontSize: 11, color: '#64748B', fontWeight: '600' },
+  footerPrice: { fontSize: 18, fontWeight: '900', color: GREEN },
+  confirmBtn: {
+    backgroundColor: GREEN,
     paddingHorizontal: 22,
     paddingVertical: 13,
     borderRadius: 12,
   },
-  confirmBookTxt: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
+  confirmBtnTxt: { fontSize: 14, fontWeight: '800', color: '#FFFFFF' },
 });
