@@ -42,7 +42,6 @@ export default function SettingsScreen() {
               </View>
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>Biometric Consent Lock</Text>
-                <Text style={styles.rowSub}>Require Face ID / Fingerprint for doctor access</Text>
               </View>
               <Switch
                 value={biometricLock}
@@ -77,7 +76,6 @@ export default function SettingsScreen() {
               </View>
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>CamDX Access History</Text>
-                <Text style={styles.rowSub}>View which hospitals accessed your records</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
             </TouchableOpacity>
@@ -92,7 +90,6 @@ export default function SettingsScreen() {
               </View>
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>Khmer Language (ភាសាខ្មែរ)</Text>
-                <Text style={styles.rowSub}>Switch app labels and menus to Khmer</Text>
               </View>
               <Switch
                 value={khmerLang}
@@ -109,7 +106,6 @@ export default function SettingsScreen() {
               </View>
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>Khmer Voice AI Reminders</Text>
-                <Text style={styles.rowSub}>Speak medicine and queue alerts aloud</Text>
               </View>
               <Switch
                 value={voiceAlerts}
@@ -126,7 +122,6 @@ export default function SettingsScreen() {
               </View>
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>Large Text for Seniors</Text>
-                <Text style={styles.rowSub}>Increase font size across schedules & records</Text>
               </View>
               <Switch
                 value={largeText}
@@ -145,7 +140,6 @@ export default function SettingsScreen() {
               </View>
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>Queue & Appointment Alerts</Text>
-                <Text style={styles.rowSub}>Notify 1 day before & 3 patients before turn</Text>
               </View>
               <Switch
                 value={queueAlerts}
@@ -162,7 +156,6 @@ export default function SettingsScreen() {
               </View>
               <View style={styles.rowText}>
                 <Text style={styles.rowTitle}>Care Circle Sync</Text>
-                <Text style={styles.rowSub}>Share elderly & child reminders with family</Text>
               </View>
               <Switch
                 value={familyAlerts}
