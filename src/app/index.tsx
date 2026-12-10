@@ -74,10 +74,10 @@ export default function HomeScreen() {
         {/* Minimal Top Header: Small Profile on Left + Name + Lock */}
         <View style={styles.topBar}>
           <TouchableOpacity style={styles.userLeft} onPress={() => go('/records?member=sokha')} activeOpacity={0.8}>
-            <Image source={require('../../assets/images/sokha_avatar.jpg')} style={styles.avatar} />
+            <Image source={require('../../assets/images/bopha_avatar.jpg')} style={styles.avatar} />
             <View>
               <Text style={styles.helloSub}>Good morning,</Text>
-              <Text style={styles.userName}>Hun Sokha</Text>
+              <Text style={styles.userName}>Chan Bopha</Text>
             </View>
           </TouchableOpacity>
 

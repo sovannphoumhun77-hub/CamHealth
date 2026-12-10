@@ -36,7 +36,7 @@ type Visit = {
 };
 
 const CARE_CIRCLE: { id: Person; name: string; tag: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { id: 'Me', name: 'Hun Sokha', tag: 'NSSF Member', icon: 'person' },
+  { id: 'Me', name: 'Chan Bopha', tag: 'NSSF Member', icon: 'person' },
   { id: 'Grandma (78)', name: 'Grandma (78)', tag: 'Senior 65+ • NSSF', icon: 'heart' },
   { id: 'Dara (7)', name: 'Dara (7)', tag: 'Child • NSSF', icon: 'happy' },
 ];

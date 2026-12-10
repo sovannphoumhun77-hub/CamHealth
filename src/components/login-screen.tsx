@@ -23,8 +23,8 @@ export default function LoginScreen({ onSuccess }: { onSuccess: () => void }) {
   const [mode, setMode] = useState<Mode>('welcome');
   const [signupStep, setSignupStep] = useState<SignupStep>('details');
 
-  const [fullName, setFullName] = useState('Hun Sokha');
-  const [email, setEmail] = useState('sokha.hun@gmail.com');
+  const [fullName, setFullName] = useState('Chan Bopha');
+  const [email, setEmail] = useState('bopha.chan@gmail.com');
   const [password, setPassword] = useState('••••••••••');
   const [nationalId, setNationalId] = useState('010294857');
   const [nssfNumber, setNssfNumber] = useState('NSSF-KH-8849201');

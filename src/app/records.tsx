@@ -31,7 +31,7 @@ const MEMBERS: Record<MemberId, {
   schoolDental?: { date: string; check: string; result: string }[];
 }> = {
   sokha: {
-    label: 'Me', name: 'HUN SOKHA', khmer: 'ហ៊ុន សុខា', age: '20 yrs', gender: 'Male', dob: '11 Mar 2006',
+    label: 'Me', name: 'CHAN BOPHA', khmer: 'ចាន់ បុប្ផា', age: '40 yrs', gender: 'Female', dob: '14 May 1986',
     healthId: 'KHM-2026-0841', nationalId: '010294857', phone: '+855 12 345 678',
     address: 'Boeung Keng Kang, Phnom Penh', blood: 'O+', coverage: 'NSSF Member',
     emergency: 'Hun Dara (Father) • +855 17 888 210', authBadge: 'Self • Verified Owner',
@@ -58,9 +58,9 @@ const MEMBERS: Record<MemberId, {
   },
   mother: {
     label: 'Grandma (78)', name: 'YIEY SOK KHUN', khmer: 'យាយ សុខ ឃុន', age: '78 yrs', gender: 'Female', dob: '05 Feb 1948',
-    healthId: 'KHM-1951-0075', nationalId: '010011234', phone: 'Managed by Sokha',
+    healthId: 'KHM-1951-0075', nationalId: '010011234', phone: 'Managed by Bopha',
     address: 'Kandal Province', blood: 'A+', coverage: 'NSSF (Free Care)',
-    emergency: 'Hun Sokha (Grandson / Caregiver) • +855 12 345 678',
+    emergency: 'Chan Bopha (Granddaughter / Caregiver) • +855 12 345 678',
     authBadge: 'Authorised Caregiver ✓ (Granted via CamDX)',
     alerts: [
       { title: 'Chronic: Hypertension', detail: 'Monitor BP daily. Avoid high-salt food.', level: 'medium' },
@@ -97,9 +97,9 @@ const MEMBERS: Record<MemberId, {
   },
   child: {
     label: 'Child (7)', name: 'HUN DARA', khmer: 'ហ៊ុន តារា', age: '7 yrs', gender: 'Male', dob: '08 Oct 2019',
-    healthId: 'KHM-2019-1008', nationalId: 'Birth Cert. #PP-2019-55102', phone: 'Parent: Hun Sokha',
+    healthId: 'KHM-2019-1008', nationalId: 'Birth Cert. #PP-2019-55102', phone: 'Parent: Chan Bopha',
     address: 'Phnom Penh', blood: 'O+', coverage: 'Dependent (NSSF)',
-    emergency: 'Hun Sokha (Parent) • +855 12 345 678',
+    emergency: 'Chan Bopha (Mother) • +855 12 345 678',
     authBadge: 'Legal Guardian ✓ (Birth Certificate Linked)', isChild: true,
     alerts: [],
     records: [{ date: '15 Sep 2026', title: 'Annual Pediatric Check-up', doctor: 'Dr. Sokunthea', hospital: 'National Pediatric Hospital', note: 'Healthy growth & vision.' }],
@@ -442,7 +442,7 @@ export default function CareCircleScreen() {
             {/* Profile + Authorisation Badge Card */}
             <View style={styles.profileCard}>
               {memberId === 'sokha' ? (
-                <Image source={require('../../assets/images/sokha_avatar.jpg')} style={styles.avatar} />
+                <Image source={require('../../assets/images/bopha_avatar.jpg')} style={styles.avatar} />
               ) : (
                 <View style={[styles.avatar, styles.avatarFallback]}>
                   <Ionicons name={memberId === 'child' ? 'happy' : 'person'} size={26} color={GREEN} />
