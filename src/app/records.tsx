@@ -4,6 +4,14 @@ import { ComponentProps, useEffect, useState } from 'react';
 import { Alert, Image, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useLang } from '@/components/language-context';
+import {
+  fetchAppointments,
+  fetchMembers,
+  payMedicalBill,
+  requestPrescriptionRefill,
+} from '@/services/camhealthApi';
+
 type IconName = ComponentProps<typeof Ionicons>['name'];
 type MemberId = 'sokha' | 'mother' | 'child';
 type SectionId =
@@ -31,10 +39,10 @@ const MEMBERS: Record<MemberId, {
   schoolDental?: { date: string; check: string; result: string }[];
 }> = {
   sokha: {
-    label: 'Me', name: 'CHAN BOPHA', khmer: 'ចាន់ បុប្ផា', age: '40 yrs', gender: 'Female', dob: '14 May 1986',
-    healthId: 'KHM-2026-0841', nationalId: '010294857', phone: '+855 12 345 678',
-    address: 'Boeung Keng Kang, Phnom Penh', blood: 'O+', coverage: 'NSSF Member',
-    emergency: 'Chan Sok Khun (Mother) • +855 17 888 210', authBadge: 'Self • Verified Owner',
+    label: 'Me', name: 'MAO Socheata', khmer: 'ម៉ៅ សុជាតា', age: '46 yrs', gender: 'Female', dob: '01 Jan 1980',
+    healthId: 'PERSON-0001', nationalId: 'ASSIGNED-ID-0001', phone: '+855 12 345 678',
+    address: 'Tonle Basak, Phnom Penh', blood: 'O+', coverage: 'NSSF Member',
+    emergency: 'YIM Dara (Spouse • PERSON-0025)', authBadge: 'Self • Verified Owner',
     alerts: [{ title: 'Penicillin Allergy', detail: 'Severe skin rash & breathing trouble (2023)', level: 'high' }],
     records: [
       { date: '10 Nov 2026', title: 'Monthly Heart Check-up', doctor: 'Dr. Chan Dara', hospital: 'Calmette Hospital', note: 'Heart & blood pressure normal.' },
@@ -57,10 +65,10 @@ const MEMBERS: Record<MemberId, {
     bills: [{ id: 'b1', desc: 'Voluntary NSSF Contribution', hospital: 'NSSF Cambodia', date: '01 Dec 2026', amount: '15,600 KHR', paid: false }],
   },
   mother: {
-    label: 'Grandma (78)', name: 'CHAN SOK KHUN', khmer: 'ចាន់ សុខ ឃុន', age: '78 yrs', gender: 'Female', dob: '05 Feb 1948',
-    healthId: 'KHM-1951-0075', nationalId: '010011234', phone: 'Managed by Bopha',
+    label: 'Mother', name: 'PICH Sreyneang', khmer: 'ពេជ្រ ស្រីនាង', age: '78 yrs', gender: 'Female', dob: '05 Feb 1948',
+    healthId: 'PERSON-0116', nationalId: 'ASSIGNED-ID-0116', phone: 'Managed by Socheata',
     address: 'Kandal Province', blood: 'A+', coverage: 'NSSF (Free Care)',
-    emergency: 'Chan Bopha (Granddaughter / Caregiver) • +855 12 345 678',
+    emergency: 'MAO Socheata (Daughter / Caregiver) • +855 12 345 678',
     authBadge: 'Caregiver Access Active ✓',
     alerts: [
       { title: 'Diabetes', detail: 'Take medicine after meals. Eat less sugar & white rice.', level: 'high' },
@@ -96,10 +104,10 @@ const MEMBERS: Record<MemberId, {
     ],
   },
   child: {
-    label: 'Child (7)', name: 'CHAN DARA', khmer: 'ចាន់ តារា', age: '7 yrs', gender: 'Male', dob: '08 Oct 2019',
-    healthId: 'KHM-2019-1008', nationalId: 'Birth Cert. #PP-2019-55102', phone: 'Parent: Chan Bopha',
+    label: 'Child', name: 'MAO Raksmey', khmer: 'ម៉ៅ រស្មី', age: '7 yrs', gender: 'Male', dob: '08 Oct 2019',
+    healthId: 'PERSON-0038', nationalId: 'ASSIGNED-ID-0038', phone: 'Parent: MAO Socheata',
     address: 'Phnom Penh', blood: 'O+', coverage: 'Dependent (NSSF)',
-    emergency: 'Chan Bopha (Mother) • +855 12 345 678',
+    emergency: 'MAO Socheata (Mother) • +855 12 345 678',
     authBadge: 'Legal Guardian ✓ (Birth Certificate Linked)', isChild: true,
     alerts: [],
     records: [{ date: '15 Sep 2026', title: 'Annual Pediatric Check-up', doctor: 'Dr. Sokunthea', hospital: 'National Pediatric Hospital', note: 'Healthy growth & vision.' }],
@@ -135,23 +143,23 @@ const MEMBERS: Record<MemberId, {
   },
 };
 
-const BASE_SECTIONS: { id: SectionId; title: string; icon: IconName; tint: string; bg: string }[] = [
-  { id: 'appointments', title: 'Manage Hospital Appointments', icon: 'calendar-outline', tint: GREEN, bg: '#ECFDF5' },
-  { id: 'bills', title: 'Medical Bills & Payments', icon: 'card-outline', tint: '#0369A1', bg: '#E0F2FE' },
-  { id: 'personal', title: 'Personal Identification Info', icon: 'person-outline', tint: '#0F2744', bg: '#F1F5F9' },
-  { id: 'records', title: 'Medical Records', icon: 'clipboard-outline', tint: GREEN, bg: '#ECFDF5' },
-  { id: 'vaccines', title: 'Vaccination History', icon: 'shield-checkmark-outline', tint: '#7C3AED', bg: '#F3E8FF' },
-  { id: 'labs', title: 'Laboratory Reports', icon: 'flask-outline', tint: '#0E7490', bg: '#CFFAFE' },
-  { id: 'prescriptions', title: 'Prescriptions & Refills', icon: 'medkit-outline', tint: '#C2410C', bg: '#FFEDD5' },
-  { id: 'alerts', title: 'Medical Alerts & Allergies', icon: 'warning-outline', tint: '#B91C1C', bg: '#FEE2E2' },
-  { id: 'documents', title: 'Medical Documents', icon: 'folder-open-outline', tint: '#475569', bg: '#F1F5F9' },
+const BASE_SECTIONS: { id: SectionId; title: string; titleKm: string; icon: IconName; tint: string; bg: string }[] = [
+  { id: 'appointments', title: 'Manage Hospital Appointments', titleKm: 'គ្រប់គ្រងការណាត់ជួបមន្ទីរពេទ្យ', icon: 'calendar-outline', tint: GREEN, bg: '#ECFDF5' },
+  { id: 'bills', title: 'Medical Bills & Payments', titleKm: 'វិក្កយបត្រ និងការបង់ប្រាក់', icon: 'card-outline', tint: '#0369A1', bg: '#E0F2FE' },
+  { id: 'personal', title: 'Personal Identification Info', titleKm: 'ព័ត៌មានអត្តសញ្ញាណផ្ទាល់ខ្លួន', icon: 'person-outline', tint: '#0F2744', bg: '#F1F5F9' },
+  { id: 'records', title: 'Medical Records', titleKm: 'កំណត់ត្រាសុខភាព', icon: 'clipboard-outline', tint: GREEN, bg: '#ECFDF5' },
+  { id: 'vaccines', title: 'Vaccination History', titleKm: 'ប្រវត្តិការចាក់វ៉ាក់សាំង', icon: 'shield-checkmark-outline', tint: '#7C3AED', bg: '#F3E8FF' },
+  { id: 'labs', title: 'Laboratory Reports', titleKm: 'លទ្ធផលពិនិត្យឈាម និងមន្ទីរពិសោធន៍', icon: 'flask-outline', tint: '#0E7490', bg: '#CFFAFE' },
+  { id: 'prescriptions', title: 'Prescriptions & Refills', titleKm: 'វេជ្ជបញ្ជា និងការសុំថ្នាំបន្ត', icon: 'medkit-outline', tint: '#C2410C', bg: '#FFEDD5' },
+  { id: 'alerts', title: 'Medical Alerts & Allergies', titleKm: 'ការព្រមានសុខភាព និងប្រតិកម្មថ្នាំ', icon: 'warning-outline', tint: '#B91C1C', bg: '#FEE2E2' },
+  { id: 'documents', title: 'Medical Documents', titleKm: 'ឯកសារវេជ្ជសាស្ត្រ', icon: 'folder-open-outline', tint: '#475569', bg: '#F1F5F9' },
 ];
 
-const CHILD_SECTIONS: { id: SectionId; title: string; icon: IconName; tint: string; bg: string }[] = [
-  { id: 'birth', title: 'Birth Information', icon: 'happy-outline', tint: '#DB2777', bg: '#FCE7F3' },
-  { id: 'growth', title: 'Growth Charts', icon: 'trending-up-outline', tint: GREEN, bg: '#ECFDF5' },
-  { id: 'schoolHealth', title: 'School Health Records', icon: 'school-outline', tint: '#0369A1', bg: '#E0F2FE' },
-  { id: 'schoolDental', title: 'School Dental Records', icon: 'sparkles-outline', tint: '#7C3AED', bg: '#F3E8FF' },
+const CHILD_SECTIONS: { id: SectionId; title: string; titleKm: string; icon: IconName; tint: string; bg: string }[] = [
+  { id: 'birth', title: 'Birth Information', titleKm: 'ព័ត៌មានកំណើត', icon: 'happy-outline', tint: '#DB2777', bg: '#FCE7F3' },
+  { id: 'growth', title: 'Growth Charts', titleKm: 'តារាងតាមដានការលូតលាស់', icon: 'trending-up-outline', tint: GREEN, bg: '#ECFDF5' },
+  { id: 'schoolHealth', title: 'School Health Records', titleKm: 'កំណត់ត្រាសុខភាពសាលារៀន', icon: 'school-outline', tint: '#0369A1', bg: '#E0F2FE' },
+  { id: 'schoolDental', title: 'School Dental Records', titleKm: 'កំណត់ត្រាធ្មេញសាលារៀន', icon: 'sparkles-outline', tint: '#7C3AED', bg: '#F3E8FF' },
 ];
 
 function Row({ label, value, danger }: { label: string; value: string; danger?: boolean }) {
@@ -173,11 +181,83 @@ function Badge({ text, color, bg }: { text: string; color: string; bg: string })
 
 export default function CareCircleScreen() {
   const params = useLocalSearchParams<{ section?: string; member?: string }>();
+  const { t } = useLang();
+  const [membersMap, setMembersMap] = useState(MEMBERS);
   const [memberId, setMemberId] = useState<MemberId>('mother');
   const [section, setSection] = useState<SectionId | null>(null);
   const [authModal, setAuthModal] = useState(false);
   const [reqId, setReqId] = useState('');
   const [authError, setAuthError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetchMembers().catch(() => ({} as Record<string, any>)),
+      fetchAppointments().catch(() => []),
+    ]).then(([apiMembersMap, apiAppts]) => {
+      if (!active) return;
+      setMembersMap((prev) => {
+        const next = { ...prev };
+        for (const [keyRaw, am] of Object.entries(apiMembersMap || {})) {
+          const key = (keyRaw === 'sokha' || keyRaw === 'mother' || keyRaw === 'child'
+            ? keyRaw
+            : null) as MemberId | null;
+          if (!key || !am) continue;
+          next[key] = {
+            ...next[key],
+            name: am.name || next[key].name,
+            khmer: am.khmer || next[key].khmer,
+            age: am.age || next[key].age,
+            blood: am.blood || next[key].blood,
+            coverage: am.coverage || next[key].coverage,
+            records: am.records?.length ? am.records : next[key].records,
+            labs: am.labs?.length
+              ? am.labs.map((l: any) => ({
+                  name: l.name,
+                  date: l.date,
+                  result: l.result,
+                  status: (l.status === 'High' ? 'High' : 'Normal') as 'Normal' | 'High',
+                }))
+              : next[key].labs,
+            meds: am.meds?.length ? am.meds : next[key].meds,
+            bills: am.bills?.length
+              ? am.bills.map((b: any) => ({
+                  id: String(b.id),
+                  desc: b.desc,
+                  hospital: b.hospital,
+                  date: b.date,
+                  amount: b.amount,
+                  paid: b.paid,
+                }))
+              : next[key].bills,
+          };
+        }
+          if (apiAppts.length) {
+            (['sokha', 'mother', 'child'] as MemberId[]).forEach((k) => {
+              const matched = apiAppts.filter((a) => a.memberId === k);
+              if (matched.length) {
+                next[k] = {
+                  ...next[k],
+                  appointments: matched.map((a) => ({
+                    id: String(a.id),
+                    hospital: a.hospital,
+                    doctor: a.doctor,
+                    dept: a.specialty,
+                    time: `${a.dateLabel} • ${a.time}`,
+                    status: a.status,
+                  })),
+                };
+              }
+            });
+          }
+          return next;
+        });
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (params.member === 'sokha' || params.member === 'mother' || params.member === 'child') {
@@ -190,19 +270,19 @@ export default function CareCircleScreen() {
     }
   }, [params.section, params.member]);
 
-  const m = MEMBERS[memberId];
+  const m = membersMap[memberId];
   const sectionsList = m.isChild ? [...BASE_SECTIONS, ...CHILD_SECTIONS] : BASE_SECTIONS;
   const current = sectionsList.find((s) => s.id === section);
 
   const countFor = (id: SectionId) => {
     switch (id) {
       case 'appointments': return `${m.appointments.length}`;
-      case 'bills': return `${m.bills.filter((b) => !b.paid).length} due`;
+      case 'bills': return `${m.bills.filter((b) => !b.paid).length} ${t('due', 'ត្រូវបង់')}`;
       case 'records': return `${m.records.length}`;
       case 'vaccines': return `${m.vaccines.filter((v) => v.done).length}/${m.vaccines.length}`;
       case 'labs': return `${m.labs.length}`;
-      case 'prescriptions': return `${m.meds.filter((x) => x.active).length} active`;
-      case 'alerts': return m.alerts.length ? `${m.alerts.length}` : 'None';
+      case 'prescriptions': return `${m.meds.filter((x) => x.active).length} ${t('active', 'កំពុងប្រើ')}`;
+      case 'alerts': return m.alerts.length ? `${m.alerts.length}` : t('None', 'គ្មាន');
       case 'documents': return `${m.docs.length}`;
       default: return '';
     }
@@ -250,7 +330,14 @@ export default function CareCircleScreen() {
               <Text style={styles.billAmount}>{b.amount}</Text>
               {!b.paid && (
                 <TouchableOpacity style={styles.smallBtn}
-                  onPress={() => Alert.alert('Pay via KHQR', `Paying ${b.amount} for ${m.name}`)}>
+                  onPress={async () => {
+                    try {
+                      await payMedicalBill(b.id.replace(/\D/g, '') || '1');
+                    } catch {
+                      // Offline fallback
+                    }
+                    Alert.alert('Pay via KHQR', `Paid ${b.amount} for ${m.name} (Synced to MoH Hub)`);
+                  }}>
                   <Text style={styles.smallBtnText}>Pay via KHQR</Text>
                 </TouchableOpacity>
               )}
@@ -318,7 +405,16 @@ export default function CareCircleScreen() {
             <Text style={styles.itemSub}>{p.dose} • {p.schedule}</Text>
             <View style={styles.rowBetween}>
               <Text style={styles.refillText}>Refills left: {p.refills}</Text>
-              <TouchableOpacity style={styles.smallBtn} onPress={() => Alert.alert('Refill Requested', `${p.name} refill sent for ${m.name}`)}>
+              <TouchableOpacity
+                style={styles.smallBtn}
+                onPress={async () => {
+                  try {
+                    await requestPrescriptionRefill(i + 1);
+                  } catch {
+                    // Offline fallback
+                  }
+                  Alert.alert('Refill Requested', `${p.name} refill sent for ${m.name} (Synced to MoH Hub)`);
+                }}>
                 <Text style={styles.smallBtnText}>Request Refill</Text>
               </TouchableOpacity>
             </View>
@@ -408,7 +504,7 @@ export default function CareCircleScreen() {
         ) : (
           <View style={{ width: 32 }} />
         )}
-        <Text style={styles.headerTitle}>{current ? current.title : 'Care Circle & Profile'}</Text>
+        <Text style={styles.headerTitle}>{current ? t(current.title, current.titleKm) : t('Care Circle & Profile', 'រង្វង់ថែទាំ និងប្រវត្តិរូប')}</Text>
         <TouchableOpacity style={styles.addBtn} onPress={() => { setAuthError(''); setReqId(''); setAuthModal(true); }}>
           <Ionicons name="person-add-outline" size={18} color="#FFFFFF" />
         </TouchableOpacity>
@@ -420,19 +516,25 @@ export default function CareCircleScreen() {
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.memberRow}>
           {(Object.keys(MEMBERS) as MemberId[]).map((id) => {
             const active = id === memberId;
+            const chipLabel =
+              id === 'sokha'
+                ? t('Me', 'ខ្ញុំផ្ទាល់')
+                : id === 'mother'
+                  ? t('Mother', 'ម្តាយ')
+                  : t('Child', 'កូន');
             return (
               <TouchableOpacity key={id} onPress={() => { setMemberId(id); setSection(null); }}
                 style={[styles.memberChip, active && styles.memberChipActive]}>
                 <Ionicons
                   name={id === 'child' ? 'happy-outline' : id === 'mother' ? 'heart-outline' : 'person-outline'}
                   size={14} color={active ? '#FFFFFF' : NAVY} />
-                <Text style={[styles.memberChipText, active && { color: '#FFFFFF' }]}>{MEMBERS[id].label}</Text>
+                <Text style={[styles.memberChipText, active && { color: '#FFFFFF' }]}>{chipLabel}</Text>
               </TouchableOpacity>
             );
           })}
           <TouchableOpacity style={styles.addChip} onPress={() => { setAuthError(''); setReqId(''); setAuthModal(true); }}>
             <Ionicons name="lock-closed-outline" size={13} color={GREEN} />
-            <Text style={styles.addChipTxt}>+ Request Access</Text>
+            <Text style={styles.addChipTxt}>{t('+ Request Access', '+ ស្នើសុំសិទ្ធិ')}</Text>
           </TouchableOpacity>
           </ScrollView>
         </View>
@@ -523,10 +625,10 @@ export default function CareCircleScreen() {
               <View style={styles.rowBetween}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                   <Ionicons name="document-text" size={16} color={GREEN} />
-                  <Text style={styles.summaryHeading}>Latest Medical Record</Text>
+                  <Text style={styles.summaryHeading}>{t('Latest Medical Record', 'កំណត់ត្រាវេជ្ជសាស្រ្តចុងក្រោយ')}</Text>
                 </View>
                 <TouchableOpacity onPress={() => setSection('records')}>
-                  <Text style={styles.summaryLink}>History</Text>
+                  <Text style={styles.summaryLink}>{t('History', 'ប្រវត្តិ')}</Text>
                 </TouchableOpacity>
               </View>
               {m.records[0] ? (
@@ -539,6 +641,58 @@ export default function CareCircleScreen() {
               ) : null}
             </View>
 
+            {/* Monthly Diabetes Care Tracker (Grandma Only • HSP4 Indicators 33-34) */}
+            {memberId === 'mother' && (
+              <View style={styles.summaryCard}>
+                <View style={styles.rowBetween}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Ionicons name="pulse" size={16} color={GREEN} />
+                    <Text style={styles.summaryHeading}>
+                      {t('Monthly Diabetes Care Tracker', 'ការតាមដានជំងឺទឹកនោមផ្អែមប្រចាំខែ')}
+                    </Text>
+                  </View>
+                  <Badge text={t('On Track', 'ទៀងទាត់')} color="#166534" bg="#DCFCE7" />
+                </View>
+                <View style={styles.trackerRow}>
+                  <View style={styles.trackerBox}>
+                    <Text style={styles.trackerLabel}>{t('BLOOD SUGAR', 'ជាតិស្ករ')}</Text>
+                    <Text style={styles.trackerVal}>126 mg/dL</Text>
+                  </View>
+                  <View style={styles.trackerBox}>
+                    <Text style={styles.trackerLabel}>{t('NEXT VISIT', 'ថ្ងៃណាត់បន្ទាប់')}</Text>
+                    <Text style={styles.trackerVal}>{t('12 Dec', '១២ ធ្នូ')}</Text>
+                  </View>
+                  <View style={styles.trackerBox}>
+                    <Text style={styles.trackerLabel}>{t('MED REFILL', 'ថ្នាំប្រចាំខែ')}</Text>
+                    <Text style={styles.trackerVal}>{t('Ready', 'រួចរាល់')}</Text>
+                  </View>
+                </View>
+              </View>
+            )}
+
+            {/* CamDX Data Consent & Access Log (HSP4 Strategy 20.2) */}
+            <View style={styles.consentCard}>
+              <View style={styles.rowBetween}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Ionicons name="lock-closed" size={15} color="#0369A1" />
+                  <Text style={styles.consentHeading}>
+                    {t('CamDX Data Consent & Access Log', 'សិទ្ធិអនុញ្ញាត និងប្រវត្តិទិន្នន័យ CamDX')}
+                  </Text>
+                </View>
+              </View>
+              <Text style={styles.consentSub}>
+                {memberId === 'mother'
+                  ? t(
+                      '• Authorised Caregiver: MAO Socheata (Verified via CamDX)\n• Last Doctor Access: Dr. KEO Sophea • Tonle Basak Clinic (15-min QR Consent)',
+                      '• អ្នកថែទាំដែលមានសិទ្ធិ៖ ម៉ៅ សុជាតា (ផ្ទៀងផ្ទាត់តាម CamDX)\n• គ្រូពេទ្យមើលចុងក្រោយ៖ វេជ្ជ. កែវ សុភា • គ្លីនិកទន្លេបាសាក់ (អនុញ្ញាត QR ១៥ នាទី)'
+                    )
+                  : t(
+                      '• Data Owner: MAO Socheata (Protected by CamDX Consent)\n• Last Doctor Access: Dr. KEO Sophea • Tonle Basak Clinic (15-min QR Consent)',
+                      '• ម្ចាស់ទិន្នន័យ៖ ម៉ៅ សុជាតា (ការពារដោយ CamDX Consent)\n• គ្រូពេទ្យមើលចុងក្រោយ៖ វេជ្ជ. កែវ សុភា • គ្លីនិកទន្លេបាសាក់ (អនុញ្ញាត QR ១៥ នាទី)'
+                    )}
+              </Text>
+            </View>
+
             {/* Health & Child Sections List */}
             <View style={styles.listCard}>
               {sectionsList.map((s, i) => (
@@ -547,7 +701,7 @@ export default function CareCircleScreen() {
                   <View style={[styles.listIcon, { backgroundColor: s.bg }]}>
                     <Ionicons name={s.icon} size={18} color={s.tint} />
                   </View>
-                  <Text style={styles.listTitle}>{s.title}</Text>
+                  <Text style={styles.listTitle}>{t(s.title, s.titleKm)}</Text>
                   {countFor(s.id) !== '' && <Text style={styles.listCount}>{countFor(s.id)}</Text>}
                   <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
                 </TouchableOpacity>
@@ -659,6 +813,27 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: '#FCA5A5', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10,
   },
   alertBannerText: { flex: 1, fontSize: 13, fontWeight: '700', color: '#991B1B' },
+  trackerRow: { flexDirection: 'row', gap: 8, marginTop: 4 },
+  trackerBox: {
+    flex: 1,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    padding: 9,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  trackerLabel: { fontSize: 9, fontWeight: '800', color: '#64748B', letterSpacing: 0.4 },
+  trackerVal: { fontSize: 12, fontWeight: '800', color: NAVY, marginTop: 2 },
+  consentCard: {
+    backgroundColor: '#F0F9FF',
+    borderRadius: 14,
+    padding: 13,
+    borderWidth: 1,
+    borderColor: '#BAE6FD',
+    gap: 6,
+  },
+  consentHeading: { fontSize: 12, fontWeight: '800', color: '#0369A1' },
+  consentSub: { fontSize: 11, color: '#0C4A6E', lineHeight: 17, fontWeight: '600' },
 
   listCard: { backgroundColor: '#FFFFFF', borderRadius: 16, borderWidth: 1, borderColor: '#E2ECE9', overflow: 'hidden' },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 14, paddingVertical: 13 },

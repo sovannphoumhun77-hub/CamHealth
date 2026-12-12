@@ -1,17 +1,22 @@
 import { Ionicons } from '@expo/vector-icons';
-import { createElement, useState } from 'react';
+import { createElement, useEffect, useState } from 'react';
 import { Alert, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { useLang } from '@/components/language-context';
+import { fetchHospitals } from '@/services/camhealthApi';
 
 const GREEN = '#057A55';
 const NAVY = '#0F2744';
 
-type Category = 'All' | 'Public' | 'Clinics' | '24/7 ER';
+type Category = 'All' | 'Health Center' | 'Referral' | 'National';
+type Tier = 'Health Center' | 'Referral Hospital' | 'National Hospital';
 
 type Hospital = {
   id: string;
   name: string;
   badge: string;
+  tier: Tier;
   category: 'Public' | 'Clinics';
   hasEr: boolean;
   distance: string;
@@ -25,48 +30,52 @@ const HOSPITALS: Hospital[] = [
   {
     id: '1',
     name: 'Calmette Hospital',
-    badge: 'Public • NSSF',
+    badge: 'Tier 3 • National Hospital',
+    tier: 'National Hospital',
     category: 'Public',
     hasEr: true,
     distance: '1.2 km',
     wait: '~20 min',
-    doctor: 'Dr. Chan Dara • Cardiology',
+    doctor: 'Dr. Chan Dara • Endocrinology',
     lat: 11.5762,
     lng: 104.9175,
   },
   {
     id: '2',
     name: 'Khmer-Soviet Hospital',
-    badge: 'Public • NSSF',
+    badge: 'Tier 3 • National Hospital',
+    tier: 'National Hospital',
     category: 'Public',
     hasEr: true,
     distance: '2.8 km',
     wait: '~35 min',
-    doctor: 'Dr. Mey Pisey • General',
+    doctor: 'Dr. Mey Pisey • General Care',
     lat: 11.5472,
     lng: 104.9092,
   },
   {
     id: '3',
-    name: 'National Pediatric Hospital',
-    badge: 'Public • 24/7 ER',
+    name: 'Chbar Ampov Referral Hospital',
+    badge: 'Tier 2 • Referral Hospital',
+    tier: 'Referral Hospital',
     category: 'Public',
     hasEr: true,
-    distance: '1.9 km',
+    distance: '3.4 km',
     wait: '~15 min',
-    doctor: 'Dr. Sokunthea • Pediatrics',
+    doctor: 'Dr. Sokunthea • District Care',
     lat: 11.5681,
     lng: 104.8975,
   },
   {
     id: '4',
-    name: 'Sunrise Medical Clinic',
-    badge: 'Partner Clinic',
+    name: 'Tuol Tom Poung Health Center',
+    badge: 'Tier 1 • Health Center',
+    tier: 'Health Center',
     category: 'Clinics',
     hasEr: false,
-    distance: '0.9 km',
+    distance: '0.6 km',
     wait: '~10 min',
-    doctor: 'Dr. Sophea • Family Care',
+    doctor: 'Dr. Sophea • Primary Care',
     lat: 11.5615,
     lng: 104.9268,
   },
@@ -121,17 +130,71 @@ function buildLeafletHtml(items: Hospital[], selectedId: string) {
 }
 
 export default function MapScreen() {
+  const { lang, t } = useLang();
+  const [hospitals, setHospitals] = useState<Hospital[]>(HOSPITALS);
   const [filter, setFilter] = useState<Category>('All');
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState('1');
 
-  const visible = HOSPITALS.filter((h) => {
-    if (filter === 'Public' && h.category !== 'Public') return false;
-    if (filter === 'Clinics' && h.category !== 'Clinics') return false;
-    if (filter === '24/7 ER' && !h.hasEr) return false;
+  useEffect(() => {
+    const coords: { lat: number; lng: number }[] = [
+      { lat: 11.5615, lng: 104.9268 },
+      { lat: 11.5535, lng: 104.9212 },
+      { lat: 11.5762, lng: 104.9175 },
+      { lat: 11.5681, lng: 104.8975 },
+      { lat: 11.5472, lng: 104.9092 },
+      { lat: 11.5712, lng: 104.9301 },
+    ];
+    fetchHospitals()
+      .then((rows) => {
+        if (!Array.isArray(rows) || rows.length === 0) return;
+        const mapped: Hospital[] = rows.map((h, idx) => {
+          const isReferral = h.name.toLowerCase().includes('referral');
+          const isNational = h.category === 'Public' && !isReferral;
+          const tier: Tier = isNational
+            ? 'National Hospital'
+            : isReferral
+              ? 'Referral Hospital'
+              : 'Health Center';
+          const pt = coords[idx % coords.length];
+          return {
+            id: h.id,
+            name: h.name,
+            badge: h.badge || tier,
+            tier,
+            category: h.category === 'Public' ? 'Public' : 'Clinics',
+            hasEr: h.hasEr,
+            distance: h.distance,
+            wait: h.waitTime,
+            doctor: `${h.doctor} • ${h.specialty}`,
+            lat: pt.lat,
+            lng: pt.lng,
+          };
+        });
+        setHospitals(mapped);
+        setSelectedId(mapped[0].id);
+      })
+      .catch(() => {});
+  }, []);
+
+  const visible = hospitals.filter((h) => {
+    if (filter === 'Health Center' && h.tier !== 'Health Center') return false;
+    if (filter === 'Referral' && h.tier !== 'Referral Hospital') return false;
+    if (filter === 'National' && h.tier !== 'National Hospital') return false;
     if (search && !h.name.toLowerCase().includes(search.toLowerCase())) return false;
     return true;
   });
+
+  const chipLabel = (item: Category) => {
+    if (lang !== 'km') return item;
+    const map: Record<Category, string> = {
+      All: 'ទាំងអស់',
+      'Health Center': 'មណ្ឌលសុខភាព',
+      Referral: 'មន្ទីរពេទ្យបង្អែក',
+      National: 'មន្ទីរពេទ្យជាតិ',
+    };
+    return map[item];
+  };
 
   const activeHospital = visible.find((h) => h.id === selectedId) ?? visible[0] ?? HOSPITALS[0];
 
@@ -220,7 +283,7 @@ export default function MapScreen() {
           </View>
 
           <View style={styles.chipRow}>
-            {(['All', 'Public', 'Clinics', '24/7 ER'] as const).map((item) => {
+            {(['All', 'Health Center', 'Referral', 'National'] as const).map((item) => {
               const active = filter === item;
               return (
                 <TouchableOpacity
@@ -230,7 +293,9 @@ export default function MapScreen() {
                     setSelectedId('');
                   }}
                   style={[styles.chip, active && styles.chipActive]}>
-                  <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>{item}</Text>
+                  <Text style={[styles.chipTxt, active && styles.chipTxtActive]}>
+                    {chipLabel(item)}
+                  </Text>
                 </TouchableOpacity>
               );
             })}

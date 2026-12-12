@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Modal,
   ScrollView,
@@ -12,36 +12,67 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useAuth } from '@/components/auth-context';
+import { useLang } from '@/components/language-context';
+import { ApiAuditLog, fetchAuditLogs } from '@/services/camhealthApi';
 
 export default function SettingsScreen() {
   const { signOut } = useAuth();
-  const [khmerLang, setKhmerLang] = useState(false);
+  const { lang, toggleLang, t } = useLang();
+  const khmerLang = lang === 'km';
   const [biometricLock, setBiometricLock] = useState(true);
   const [voiceAlerts, setVoiceAlerts] = useState(true);
   const [largeText, setLargeText] = useState(false);
   const [queueAlerts, setQueueAlerts] = useState(true);
   const [familyAlerts, setFamilyAlerts] = useState(true);
   const [infoModal, setInfoModal] = useState<'consent' | 'hotlines' | null>(null);
+  const [auditLogs, setAuditLogs] = useState<ApiAuditLog[]>([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+
+  const loadAuditLogs = () => {
+    setLogsLoading(true);
+    fetchAuditLogs()
+      .then((logs) => {
+        if (Array.isArray(logs)) {
+          setAuditLogs(logs.slice(0, 6));
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLogsLoading(false));
+  };
+
+  useEffect(() => {
+    loadAuditLogs();
+  }, []);
+
+  useEffect(() => {
+    if (infoModal === 'consent') {
+      loadAuditLogs();
+    }
+  }, [infoModal]);
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={false}>
         {/* Clean Green Header */}
         <View style={styles.header}>
-          <Text style={styles.headerTitle}>Settings</Text>
-          <Text style={styles.headerSub}>SECURITY, LANGUAGE & NOTIFICATIONS</Text>
+          <Text style={styles.headerTitle}>{t('Settings', 'ការកំណត់')}</Text>
+          <Text style={styles.headerSub}>
+            {t('SECURITY, LANGUAGE & NOTIFICATIONS', 'សុវត្ថិភាព ភាសា និងការជូនដំណឹង')}
+          </Text>
         </View>
 
         <View style={styles.body}>
           {/* 1. Security & Privacy */}
-          <Text style={styles.secTitle}>SECURITY & PRIVACY</Text>
+          <Text style={styles.secTitle}>{t('SECURITY & PRIVACY', 'សុវត្ថិភាព និងភាពឯកជន')}</Text>
           <View style={styles.card}>
             <View style={styles.row}>
               <View style={[styles.iconBox, { backgroundColor: '#ECFDF5' }]}>
                 <Ionicons name="shield-checkmark-outline" size={18} color="#057A55" />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>Biometric Consent Lock</Text>
+                <Text style={styles.rowTitle}>
+                  {t('Biometric Consent Lock', 'ការចាក់សោដោយស្កេនមុខ/ម្រាមដៃ')}
+                </Text>
               </View>
               <Switch
                 value={biometricLock}
@@ -57,11 +88,11 @@ export default function SettingsScreen() {
                 <Ionicons name="phone-portrait-outline" size={18} color="#0284C7" />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>Bound SIM Card</Text>
+                <Text style={styles.rowTitle}>{t('Bound SIM Card', 'ស៊ីមកាតដែលបានភ្ជាប់')}</Text>
                 <Text style={styles.rowSub}>+855 12 345 678</Text>
               </View>
               <View style={styles.activePill}>
-                <Text style={styles.activePillTxt}>Active</Text>
+                <Text style={styles.activePillTxt}>{t('Active', 'កំពុងប្រើ')}</Text>
               </View>
             </View>
 
@@ -75,25 +106,31 @@ export default function SettingsScreen() {
                 <Ionicons name="document-lock-outline" size={18} color="#7C3AED" />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>CamDX Access History</Text>
+                <Text style={styles.rowTitle}>
+                  {t('CamDX Access History', 'ប្រវត្តិចូលមើលទិន្នន័យ CamDX')}
+                </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
             </TouchableOpacity>
           </View>
 
           {/* 2. Language & Accessibility */}
-          <Text style={styles.secTitle}>LANGUAGE & ACCESSIBILITY</Text>
+          <Text style={styles.secTitle}>
+            {t('LANGUAGE & ACCESSIBILITY', 'ភាសា និងភាពងាយស្រួលប្រើប្រាស់')}
+          </Text>
           <View style={styles.card}>
             <View style={styles.row}>
               <View style={[styles.iconBox, { backgroundColor: '#FEF3C7' }]}>
                 <Ionicons name="language-outline" size={18} color="#D97706" />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>Khmer Language (ភាសាខ្មែរ)</Text>
+                <Text style={styles.rowTitle}>
+                  {t('Khmer Language (ភាសាខ្មែរ)', 'ភាសាខ្មែរ (Khmer Language)')}
+                </Text>
               </View>
               <Switch
                 value={khmerLang}
-                onValueChange={setKhmerLang}
+                onValueChange={toggleLang}
                 trackColor={{ false: '#CBD5E1', true: '#057A55' }}
               />
             </View>
@@ -105,7 +142,9 @@ export default function SettingsScreen() {
                 <Ionicons name="volume-high-outline" size={18} color="#057A55" />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>Khmer Voice AI Reminders</Text>
+                <Text style={styles.rowTitle}>
+                  {t('Khmer Voice AI Reminders', 'សំឡេង AI រំលឹកជាភាសាខ្មែរ')}
+                </Text>
               </View>
               <Switch
                 value={voiceAlerts}
@@ -121,7 +160,9 @@ export default function SettingsScreen() {
                 <Ionicons name="text-outline" size={18} color="#334155" />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>Large Text for Seniors</Text>
+                <Text style={styles.rowTitle}>
+                  {t('Large Text for Seniors', 'អក្សរធំសម្រាប់មនុស្សចាស់')}
+                </Text>
               </View>
               <Switch
                 value={largeText}
@@ -132,14 +173,18 @@ export default function SettingsScreen() {
           </View>
 
           {/* 3. Notifications & Care Circle */}
-          <Text style={styles.secTitle}>NOTIFICATIONS & CARE CIRCLE</Text>
+          <Text style={styles.secTitle}>
+            {t('NOTIFICATIONS & CARE CIRCLE', 'ការជូនដំណឹង និងរង្វង់ថែទាំគ្រួសារ')}
+          </Text>
           <View style={styles.card}>
             <View style={styles.row}>
               <View style={[styles.iconBox, { backgroundColor: '#FFF1F2' }]}>
                 <Ionicons name="notifications-outline" size={18} color="#E11D48" />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>Queue & Appointment Alerts</Text>
+                <Text style={styles.rowTitle}>
+                  {t('Queue & Appointment Alerts', 'ដំណឹងលេខរង់ចាំ និងថ្ងៃណាត់ជួប')}
+                </Text>
               </View>
               <Switch
                 value={queueAlerts}
@@ -155,7 +200,9 @@ export default function SettingsScreen() {
                 <Ionicons name="people-outline" size={18} color="#057A55" />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>Care Circle Sync</Text>
+                <Text style={styles.rowTitle}>
+                  {t('Care Circle Sync', 'ភ្ជាប់ទិន្នន័យរង្វង់ថែទាំគ្រួសារ')}
+                </Text>
               </View>
               <Switch
                 value={familyAlerts}
@@ -166,7 +213,7 @@ export default function SettingsScreen() {
           </View>
 
           {/* 4. Support & About */}
-          <Text style={styles.secTitle}>SUPPORT & ABOUT</Text>
+          <Text style={styles.secTitle}>{t('SUPPORT & ABOUT', 'ជំនួយ និងអំពីកម្មវិធី')}</Text>
           <View style={styles.card}>
             <TouchableOpacity
               style={styles.row}
@@ -176,8 +223,12 @@ export default function SettingsScreen() {
                 <Ionicons name="call-outline" size={18} color="#DC2626" />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>Emergency & NSSF Hotlines</Text>
-                <Text style={styles.rowSub}>Ambulance 119 • MoH 115 • NSSF 1286</Text>
+                <Text style={styles.rowTitle}>
+                  {t('Emergency & NSSF Hotlines', 'លេខទូរស័ព្ទសង្គ្រោះបន្ទាន់ និង ប.ស.ស.')}
+                </Text>
+                <Text style={styles.rowSub}>
+                  {t('Ambulance 119 • MoH 115 • NSSF 1286', 'សង្គ្រោះ ១១៩ • ក្រសួងសុខាភិបាល ១១៥ • ប.ស.ស. ១២៨៦')}
+                </Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color="#94A3B8" />
             </TouchableOpacity>
@@ -189,8 +240,10 @@ export default function SettingsScreen() {
                 <Ionicons name="information-circle-outline" size={18} color="#475569" />
               </View>
               <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>CamHealth App</Text>
-                <Text style={styles.rowSub}>Version 1.0.0 • CamDX Open API Ready</Text>
+                <Text style={styles.rowTitle}>{t('CamHealth App', 'កម្មវិធី CamHealth')}</Text>
+                <Text style={styles.rowSub}>
+                  {t('Version 1.0.0 • CamDX Open API Ready', 'កំណែ 1.0.0 • រួចរាល់សម្រាប់ CamDX Open API')}
+                </Text>
               </View>
             </View>
           </View>
@@ -198,7 +251,9 @@ export default function SettingsScreen() {
           {/* Log Out */}
           <TouchableOpacity style={styles.logoutBtn} onPress={signOut} activeOpacity={0.85}>
             <Ionicons name="log-out-outline" size={18} color="#B91C1C" />
-            <Text style={styles.logoutText}>Log Out & Lock Session</Text>
+            <Text style={styles.logoutText}>
+              {t('Log Out & Lock Session', 'ចាកចេញ និងចាក់សោគណនី')}
+            </Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -213,7 +268,9 @@ export default function SettingsScreen() {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
-                {infoModal === 'consent' ? 'CamDX Access History' : 'Cambodia Health Hotlines'}
+                {infoModal === 'consent'
+                  ? t('CamDX Access History', 'ប្រវត្តិការចូលប្រើប្រាស់ CamDX')
+                  : t('Cambodia Health Hotlines', 'លេខទូរស័ព្ទសុខាភិបាលកម្ពុជា')}
               </Text>
               <TouchableOpacity onPress={() => setInfoModal(null)} hitSlop={10}>
                 <Ionicons name="close" size={22} color="#64748B" />
@@ -222,28 +279,71 @@ export default function SettingsScreen() {
 
             {infoModal === 'consent' ? (
               <View style={styles.modalList}>
-                <View style={styles.modalItem}>
-                  <Text style={styles.modalItemTitle}>Calmette Hospital • Cardiology</Text>
-                  <Text style={styles.modalItemSub}>Dr. Chan Dara viewed blood pressure & lab summary • Today, 09:15 AM</Text>
-                </View>
-                <View style={styles.modalItem}>
-                  <Text style={styles.modalItemTitle}>Khmer-Soviet Friendship Hospital</Text>
-                  <Text style={styles.modalItemSub}>Verified NSSF eligibility via CamDX • 04 Dec 2026</Text>
-                </View>
+                {logsLoading && auditLogs.length === 0 ? (
+                  <View style={styles.modalItem}>
+                    <Text style={styles.modalItemTitle}>
+                      {t('Loading CamDX access logs…', 'កំពុងទាញយកប្រវត្តិចូលមើល CamDX…')}
+                    </Text>
+                  </View>
+                ) : auditLogs.length > 0 ? (
+                  auditLogs.map((log) => (
+                    <View key={log.id} style={styles.modalItem}>
+                      <Text style={styles.modalItemTitle}>
+                        {log.hospitalTitle || log.hospitalName}
+                      </Text>
+                      <Text style={styles.modalItemSub}>
+                        {`${log.detail} • ${log.timestampLabel}`}
+                      </Text>
+                    </View>
+                  ))
+                ) : (
+                  <View style={styles.modalItem}>
+                    <Text style={styles.modalItemTitle}>
+                      {t('Zero-Trust Protection Active', 'ប្រព័ន្ធការពារសុវត្ថិភាពកំពុងដំណើរការ')}
+                    </Text>
+                    <Text style={styles.modalItemSub}>
+                      {t(
+                        'No unapproved hospital access recorded. Only QR/Fingerprint consent grants temporary 15-min access.',
+                        'មិនទាន់មានការចូលមើលពីមន្ទីរពេទ្យទេ។ មានតែការស្កេន QR ឬម្រាមដៃប៉ុណ្ណោះដែលអនុញ្ញាតឱ្យមើល ១៥ នាទី។'
+                      )}
+                    </Text>
+                  </View>
+                )}
               </View>
             ) : (
               <View style={styles.modalList}>
                 <View style={styles.modalItem}>
-                  <Text style={styles.modalItemTitle}>Emergency Ambulance: 119</Text>
-                  <Text style={styles.modalItemSub}>24/7 nationwide medical emergency dispatch</Text>
+                  <Text style={styles.modalItemTitle}>
+                    {t('Emergency Ambulance: 119', 'រថយន្តសង្គ្រោះបន្ទាន់៖ ១១៩')}
+                  </Text>
+                  <Text style={styles.modalItemSub}>
+                    {t(
+                      '24/7 nationwide medical emergency dispatch',
+                      'សេវាសង្គ្រោះបន្ទាន់ទូទាំងប្រទេស ២៤/៧'
+                    )}
+                  </Text>
                 </View>
                 <View style={styles.modalItem}>
-                  <Text style={styles.modalItemTitle}>Ministry of Health (MoH): 115</Text>
-                  <Text style={styles.modalItemSub}>Public health guidance and disease reporting</Text>
+                  <Text style={styles.modalItemTitle}>
+                    {t('Ministry of Health (MoH): 115', 'ក្រសួងសុខាភិបាល៖ ១១៥')}
+                  </Text>
+                  <Text style={styles.modalItemSub}>
+                    {t(
+                      'Public health guidance and disease reporting',
+                      'ការណែនាំសុខភាពសាធារណៈ និងរាយការណ៍ជំងឺ'
+                    )}
+                  </Text>
                 </View>
                 <View style={styles.modalItem}>
-                  <Text style={styles.modalItemTitle}>NSSF Support Center: 1286</Text>
-                  <Text style={styles.modalItemSub}>Social security & hospital coverage inquiries</Text>
+                  <Text style={styles.modalItemTitle}>
+                    {t('NSSF Support Center: 1286', 'មជ្ឈមណ្ឌលជំនួយ ប.ស.ស.៖ ១២៨៦')}
+                  </Text>
+                  <Text style={styles.modalItemSub}>
+                    {t(
+                      'Social security & hospital coverage inquiries',
+                      'ព័ត៌មានអំពីរបបសន្តិសុខសង្គម និងការព្យាបាលនៅមន្ទីរពេទ្យ'
+                    )}
+                  </Text>
                 </View>
               </View>
             )}
@@ -251,7 +351,7 @@ export default function SettingsScreen() {
             <TouchableOpacity
               style={styles.modalCloseBtn}
               onPress={() => setInfoModal(null)}>
-              <Text style={styles.modalCloseTxt}>Done</Text>
+              <Text style={styles.modalCloseTxt}>{t('Done', 'រួចរាល់')}</Text>
             </TouchableOpacity>
           </View>
         </View>

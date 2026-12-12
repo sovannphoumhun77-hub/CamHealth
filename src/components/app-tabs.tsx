@@ -2,9 +2,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useLang } from '@/components/language-context';
+
 export default function AppTabs() {
   const insets = useSafeAreaInsets();
-  const bottomPad = Math.max(insets.bottom, 8);
+  const { lang, t } = useLang();
+  const bottomPad = Math.max(insets.bottom, 10);
 
   return (
     <Tabs
@@ -16,19 +19,22 @@ export default function AppTabs() {
           backgroundColor: '#FFFFFF',
           borderTopWidth: 1,
           borderTopColor: '#E2E8F0',
-          height: 58 + bottomPad,
+          height: 62 + bottomPad,
           paddingBottom: bottomPad,
-          paddingTop: 8,
+          paddingTop: 6,
         },
         tabBarLabelStyle: {
           fontSize: 11,
-          fontWeight: '600',
+          fontWeight: '700',
+          fontFamily: lang === 'km' ? 'NotoSansKhmer_700Bold' : undefined,
+          lineHeight: 16,
+          paddingBottom: 2,
         },
       }}>
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Home',
+          title: t('Home', 'ទំព័រដើម'),
           tabBarIcon: ({ focused }) => (
             <Ionicons name={focused ? 'home' : 'home-outline'} size={21} color={focused ? '#057A55' : '#64748B'} />
           ),
@@ -37,7 +43,7 @@ export default function AppTabs() {
       <Tabs.Screen
         name="map"
         options={{
-          title: 'Hospitals',
+          title: t('Hospitals', 'មន្ទីរពេទ្យ'),
           tabBarIcon: ({ focused }) => (
             <Ionicons name={focused ? 'location' : 'location-outline'} size={21} color={focused ? '#057A55' : '#64748B'} />
           ),
@@ -46,7 +52,7 @@ export default function AppTabs() {
       <Tabs.Screen
         name="schedule"
         options={{
-          title: 'Schedule',
+          title: t('Schedule', 'កាលវិភាគ'),
           tabBarIcon: ({ focused }) => (
             <Ionicons name={focused ? 'calendar' : 'calendar-outline'} size={21} color={focused ? '#057A55' : '#64748B'} />
           ),
@@ -55,7 +61,7 @@ export default function AppTabs() {
       <Tabs.Screen
         name="records"
         options={{
-          title: 'Profile',
+          title: t('Profile', 'ប្រវត្តិរូប'),
           tabBarIcon: ({ focused }) => (
             <Ionicons name={focused ? 'document-text' : 'document-text-outline'} size={21} color={focused ? '#057A55' : '#64748B'} />
           ),
@@ -64,7 +70,7 @@ export default function AppTabs() {
       <Tabs.Screen
         name="settings"
         options={{
-          title: 'Settings',
+          title: t('Settings', 'ការកំណត់'),
           tabBarIcon: ({ focused }) => (
             <Ionicons name={focused ? 'settings' : 'settings-outline'} size={21} color={focused ? '#057A55' : '#64748B'} />
           ),

@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -12,6 +12,15 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useLang } from '@/components/language-context';
+import {
+  ApiAppointment,
+  createAppointment,
+  fetchAppointments,
+  fetchHospitals,
+  toggleAppointmentCheckIn,
+} from '@/services/camhealthApi';
 
 const GREEN = '#057A55';
 const DEEP_GREEN = '#064E3B';
@@ -36,9 +45,9 @@ type Visit = {
 };
 
 const CARE_CIRCLE: { id: Person; name: string; tag: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { id: 'Me', name: 'Chan Bopha', tag: 'NSSF Member', icon: 'person' },
-  { id: 'Grandma (78)', name: 'Grandma (78)', tag: 'Senior 65+ • NSSF', icon: 'heart' },
-  { id: 'Dara (7)', name: 'Dara (7)', tag: 'Child • NSSF', icon: 'happy' },
+  { id: 'Me', name: 'MAO Socheata', tag: 'NSSF Member', icon: 'person' },
+  { id: 'Grandma (78)', name: 'PICH Sreyneang', tag: 'Mother • NSSF', icon: 'heart' },
+  { id: 'Dara (7)', name: 'MAO Raksmey', tag: 'Child • NSSF', icon: 'happy' },
 ];
 
 const CLINIC_CHOICES = [
@@ -89,25 +98,12 @@ const TIME_SLOTS = ['08:30 AM', '10:00 AM', '02:00 PM'];
 
 const INITIAL_VISITS: Visit[] = [
   {
-    id: '1',
-    dateLabel: 'Thu, 10 Dec',
-    time: '09:00 AM',
-    status: 'Confirmed',
-    doctor: 'Dr. Chan Dara',
-    specialty: 'Cardiology',
-    hospital: 'Calmette Hospital',
-    room: 'Building B • Room 204',
-    nssfFree: true,
-    feeText: '0 KHR • NSSF',
-    person: 'Me',
-  },
-  {
     id: '2',
-    dateLabel: 'Sat, 12 Dec',
+    dateLabel: 'Sat, 12 Dec 2026',
     time: '08:30 AM',
     status: 'Confirmed',
     doctor: 'Dr. Chan Dara',
-    specialty: 'Chronic Care',
+    specialty: 'Endocrinology (Diabetes)',
     hospital: 'Calmette Hospital',
     room: 'Ground Floor • Room 102',
     nssfFree: true,
@@ -117,11 +113,11 @@ const INITIAL_VISITS: Visit[] = [
   },
   {
     id: '3',
-    dateLabel: 'Mon, 14 Dec',
+    dateLabel: 'Mon, 14 Dec 2026',
     time: '10:30 AM',
     status: 'Doctor Updated',
     doctor: 'Dr. Mey Pisey',
-    specialty: 'General Care',
+    specialty: 'General Medicine',
     hospital: 'Khmer-Soviet Hospital',
     room: 'Building A • Room 108',
     nssfFree: true,
@@ -130,53 +126,87 @@ const INITIAL_VISITS: Visit[] = [
     person: 'Grandma (78)',
   },
   {
-    id: '4',
-    dateLabel: 'Fri, 18 Dec',
-    time: '09:30 AM',
-    status: 'Confirmed',
-    doctor: 'Dr. Sokunthea',
-    specialty: 'Child Vaccination',
-    hospital: 'National Pediatric',
-    room: 'Vaccine Room 3',
-    nssfFree: true,
-    feeText: '0 KHR • NSSF',
-    person: 'Dara (7)',
-  },
-  {
     id: '5',
-    dateLabel: 'Tue, 10 Nov',
+    dateLabel: 'Tue, 10 Nov 2026',
     time: '08:30 AM',
     status: 'Completed',
     doctor: 'Dr. Chan Dara',
-    specialty: 'Cardiology',
+    specialty: 'Endocrinology (Diabetes)',
     hospital: 'Calmette Hospital',
-    room: 'Building B • Room 204',
+    room: 'Ground Floor • Room 102',
     nssfFree: true,
     feeText: 'Paid 0 KHR',
-    person: 'Me',
-  },
-  {
-    id: '6',
-    dateLabel: 'Fri, 02 Oct',
-    time: '02:00 PM',
-    status: 'Missed',
-    doctor: 'Dr. Mey Pisey',
-    specialty: 'General Care',
-    hospital: 'Khmer-Soviet Hospital',
-    room: 'Building A • Room 108',
-    nssfFree: true,
-    feeText: '0 KHR • NSSF',
-    person: 'Me',
+    person: 'Grandma (78)',
   },
 ];
 
 export default function ScheduleScreen() {
   const insets = useSafeAreaInsets();
-  const [visits, setVisits] = useState<Visit[]>(INITIAL_VISITS);
-  const [person, setPerson] = useState<Person>('Me');
+  const { t } = useLang();
+  const [visits, setVisits] = useState<Visit[]>([]);
+  const [clinicChoices, setClinicChoices] = useState(CLINIC_CHOICES);
+  const [person, setPerson] = useState<Person>('Grandma (78)');
   const [tab, setTab] = useState<Tab>('Scheduled');
   const [checkedIn, setCheckedIn] = useState(false);
   const [voiceOn, setVoiceOn] = useState(true);
+
+  const mapApiVisit = (a: ApiAppointment): Visit => ({
+    id: String(a.id),
+    dateLabel: a.dateLabel,
+    time: a.time,
+    status: (a.status as Visit['status']) || 'Confirmed',
+    doctor: a.doctor,
+    specialty: a.specialty,
+    hospital: a.hospital,
+    room: a.room,
+    nssfFree: a.nssfFree,
+    feeText: a.feeText || (a.nssfFree ? '0 KHR • NSSF' : 'Paid'),
+    note: a.note,
+    person: (a.person === 'Me' || a.person === 'Grandma (78)' || a.person === 'Dara (7)'
+      ? a.person
+      : 'Me') as Person,
+  });
+
+  useEffect(() => {
+    let active = true;
+    fetchHospitals()
+      .then((hs) => {
+        if (active && Array.isArray(hs) && hs.length > 0) {
+          setClinicChoices(
+            hs.map((h) => ({
+              hospital: h.name,
+              doctor: h.doctor,
+              specialty: h.specialty,
+              room: h.room,
+              nssfFree: h.nssfFree,
+              regularFee: h.finalFee,
+              finalFee: h.finalFee,
+              waitEst: h.waitTime,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
+
+    const sync = async () => {
+      try {
+        const rows = await fetchAppointments();
+        if (active && Array.isArray(rows)) {
+          setVisits(rows.map(mapApiVisit));
+          const motherRow = rows.find((r) => r.person === 'Grandma (78)' && r.status === 'Confirmed');
+          if (motherRow) setCheckedIn(Boolean(motherRow.checkedIn));
+        }
+      } catch {
+        // Keep empty or existing state if backend unreachable
+      }
+    };
+    sync();
+    const timer = setInterval(sync, 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, []);
 
   const [chatDoctor, setChatDoctor] = useState<string | null>(null);
   const [msgInput, setMsgInput] = useState('');
@@ -189,7 +219,7 @@ export default function ScheduleScreen() {
   const [reason, setReason] = useState('');
 
   const activePerson = CARE_CIRCLE.find((c) => c.id === person) ?? CARE_CIRCLE[0];
-  const chosenClinic = CLINIC_CHOICES[clinicIdx];
+  const chosenClinic = clinicChoices[clinicIdx] ?? clinicChoices[0];
 
   const list = visits.filter((v) => {
     if (v.person !== person) return false;
@@ -208,8 +238,8 @@ export default function ScheduleScreen() {
     setMsgInput('');
   };
 
-  const confirmVisit = () => {
-    const newVisit: Visit = {
+  const confirmVisit = async () => {
+    const fallbackVisit: Visit = {
       id: String(Date.now()),
       dateLabel: DAY_SLOTS[dayIdx],
       time: TIME_SLOTS[timeIdx],
@@ -223,13 +253,28 @@ export default function ScheduleScreen() {
       note: reason.trim() || undefined,
       person,
     };
-    setVisits((prev) => [newVisit, ...prev]);
+
+    let savedVisit = fallbackVisit;
+    try {
+      const created = await createAppointment({
+        person,
+        hospital: chosenClinic.hospital,
+        dateLabel: DAY_SLOTS[dayIdx],
+        time: TIME_SLOTS[timeIdx],
+        note: reason.trim() || undefined,
+      });
+      savedVisit = mapApiVisit(created);
+    } catch {
+      // Offline fallback keeps local visit
+    }
+
+    setVisits((prev) => [savedVisit, ...prev]);
     setTab('Scheduled');
     setBookOpen(false);
     setReason('');
     Alert.alert(
       'Visit Confirmed',
-      `${chosenClinic.hospital} (${chosenClinic.doctor})\n${DAY_SLOTS[dayIdx]} • ${TIME_SLOTS[timeIdx]}\nFee: ${chosenClinic.finalFee}`
+      `${savedVisit.hospital} (${savedVisit.doctor})\n${DAY_SLOTS[dayIdx]} • ${TIME_SLOTS[timeIdx]}\nFee: ${chosenClinic.finalFee}`
     );
   };
 
@@ -238,12 +283,14 @@ export default function ScheduleScreen() {
       {/* Top Emerald Header */}
       <View style={styles.header}>
         <View>
-          <Text style={styles.headerTitle}>Visits & Queue</Text>
-          <Text style={styles.headerSub}>DIGITAL QUEUE • NSSF FREE PASS</Text>
+          <Text style={styles.headerTitle}>{t('Hospital Visits', 'ការណាត់ជួបមន្ទីរពេទ្យ')}</Text>
+          <Text style={styles.headerSub}>
+            {t('APPOINTMENT PASS • NSSF FREE', 'បណ្ណណាត់ជួប • ប.ស.ស. ឥតគិតថ្លៃ')}
+          </Text>
         </View>
         <TouchableOpacity style={styles.bookHeaderBtn} onPress={() => setBookOpen(true)}>
           <Ionicons name="add" size={18} color={DEEP_GREEN} />
-          <Text style={styles.bookHeaderTxt}>Book Visit</Text>
+          <Text style={styles.bookHeaderTxt}>{t('Book Visit', 'កក់ពេទ្យ')}</Text>
         </TouchableOpacity>
       </View>
 
@@ -256,6 +303,18 @@ export default function ScheduleScreen() {
           contentContainerStyle={styles.circleRow}>
           {CARE_CIRCLE.map((c) => {
             const active = c.id === person;
+            const cName =
+              c.id === 'Me'
+                ? t('Me', 'ខ្ញុំផ្ទាល់')
+                : c.id === 'Grandma (78)'
+                  ? t('Mother', 'ម្តាយ')
+                  : t('Child', 'កូន');
+            const cTag =
+              c.id === 'Me'
+                ? t('NSSF Member', 'សមាជិក ប.ស.ស.')
+                : c.id === 'Grandma (78)'
+                  ? t('Senior 65+ • NSSF', 'មនុស្សចាស់ ៦៥+ • ប.ស.ស.')
+                  : t('Child • NSSF', 'កុមារ • ប.ស.ស.');
             return (
               <TouchableOpacity
                 key={c.id}
@@ -265,68 +324,153 @@ export default function ScheduleScreen() {
                   <Ionicons name={c.icon} size={15} color={active ? '#FFFFFF' : GREEN} />
                 </View>
                 <View>
-                  <Text style={[styles.circleName, active && { color: '#FFFFFF' }]}>{c.id}</Text>
-                  <Text style={[styles.circleTag, active && { color: '#D1FAE5' }]}>{c.tag}</Text>
+                  <Text style={[styles.circleName, active && { color: '#FFFFFF' }]}>{cName}</Text>
+                  <Text style={[styles.circleTag, active && { color: '#D1FAE5' }]}>{cTag}</Text>
                 </View>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
 
-        {/* Signature CamHealth Digital Queue Ticket */}
-        <View style={styles.ticketCard}>
-          <View style={styles.ticketTop}>
-            <View style={styles.rowGap}>
-              <View style={styles.liveDot} />
-              <Text style={styles.ticketKicker}>LIVE CLINIC TICKET • CALMETTE</Text>
+        {/* Clean Hospital Visit Pass (Grandma Only • No Queue Number) */}
+        {person === 'Grandma (78)' ? (
+          <View style={styles.ticketCard}>
+            <View style={styles.ticketTop}>
+              <View style={styles.rowGap}>
+                <View style={styles.liveDot} />
+                <Text style={styles.ticketKicker}>
+                  {t('NEXT HOSPITAL VISIT', 'ការណាត់ជួបមន្ទីរពេទ្យបន្ទាប់')}
+                </Text>
+              </View>
+              <View style={styles.nssfPassPill}>
+                <Ionicons name="shield-checkmark" size={12} color="#166534" />
+                <Text style={styles.nssfPassTxt}>{t('NSSF Free • 0 KHR', 'ប.ស.ស. ០ រៀល')}</Text>
+              </View>
             </View>
-            <View style={styles.nssfPassPill}>
-              <Ionicons name="shield-checkmark" size={12} color="#166534" />
-              <Text style={styles.nssfPassTxt}>NSSF Free</Text>
-            </View>
-          </View>
 
-          <View style={styles.ticketMain}>
-            <View>
-              <Text style={styles.ticketNumber}>
-                {person === 'Grandma (78)' ? '#08' : '#42'}
-              </Text>
-              <Text style={styles.ticketEta}>
-                {person === 'Grandma (78)' ? 'Senior 65+ Priority • ~10 min' : 'Est. 2:15 PM • 3 ahead'}
-              </Text>
+            {/* Clear Date & Time Highlight */}
+            <View style={styles.passDateTimeRow}>
+              <View style={styles.passInfoBox}>
+                <Text style={styles.passLabel}>{t('DATE', 'កាលបរិច្ឆេទ')}</Text>
+                <Text style={styles.passValueBig}>{t('Sat, 12 Dec 2026', 'សៅរ៍ ១២ ធ្នូ ២០២៦')}</Text>
+              </View>
+              <View style={styles.passDivider} />
+              <View style={styles.passInfoBox}>
+                <Text style={styles.passLabel}>{t('TIME', 'ម៉ោង')}</Text>
+                <Text style={styles.passValueBig}>{t('08:30 AM', '០៨:៣០ ព្រឹក')}</Text>
+              </View>
             </View>
-            <TouchableOpacity
-              style={[styles.checkInPill, checkedIn && styles.checkInDone]}
-              onPress={() => setCheckedIn((v) => !v)}>
-              <Ionicons
-                name={checkedIn ? 'checkmark-circle' : 'qr-code-outline'}
-                size={15}
-                color={checkedIn ? GREEN : '#FFFFFF'}
-              />
-              <Text style={[styles.checkInTxt, checkedIn && { color: GREEN }]}>
-                {checkedIn ? 'Checked In' : 'Check In'}
-              </Text>
-            </TouchableOpacity>
-          </View>
 
-          {/* 3-Step Visual Journey */}
-          <View style={styles.stepRow}>
-            <View style={styles.stepItem}>
-              <View style={[styles.stepDot, styles.stepDotDone]} />
-              <Text style={styles.stepTxt}>NSSF Verified</Text>
+            {/* Hospital, Department, Room, Doctor */}
+            <View style={styles.passDetailGrid}>
+              <View style={styles.passDetailItem}>
+                <Ionicons name="business-outline" size={15} color={GREEN} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.detailLabel}>{t('HOSPITAL', 'មន្ទីរពេទ្យ')}</Text>
+                  <Text style={styles.detailValue}>{t('Calmette Hospital', 'មន្ទីរពេទ្យកាល់ម៉ែត')}</Text>
+                </View>
+              </View>
+              <View style={styles.passDetailItem}>
+                <Ionicons name="medkit-outline" size={15} color={GREEN} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.detailLabel}>{t('DEPARTMENT', 'ផ្នែក')}</Text>
+                  <Text style={styles.detailValue}>{t('Endocrinology (Diabetes)', 'ផ្នែកទឹកនោមផ្អែម')}</Text>
+                </View>
+              </View>
+              <View style={styles.passDetailItem}>
+                <Ionicons name="location-outline" size={15} color={GREEN} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.detailLabel}>{t('ROOM', 'បន្ទប់')}</Text>
+                  <Text style={styles.detailValue}>{t('Ground Floor • Room 102', 'ជាន់ផ្ទាល់ដី • បន្ទប់ ១០២')}</Text>
+                </View>
+              </View>
+              <View style={styles.passDetailItem}>
+                <Ionicons name="person-outline" size={15} color={GREEN} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.detailLabel}>{t('DOCTOR', 'វេជ្ជបណ្ឌិត')}</Text>
+                  <Text style={styles.detailValue}>{t('Dr. Chan Dara', 'វេជ្ជ. ចាន់ តារា')}</Text>
+                </View>
+              </View>
             </View>
-            <View style={styles.stepLine} />
-            <View style={styles.stepItem}>
-              <View style={[styles.stepDot, checkedIn ? styles.stepDotDone : styles.stepDotActive]} />
-              <Text style={styles.stepTxt}>{checkedIn ? 'In Queue' : 'Waiting'}</Text>
+
+            {/* 3-Tier Digital Referral Strip (HSP4 Strategy 8.1-8.2) */}
+            <View style={styles.referralBanner}>
+              <Ionicons name="git-branch-outline" size={14} color="#0369A1" />
+              <Text style={styles.referralBannerTxt}>
+                {t(
+                  'Digital Referral: Tuol Tom Poung Health Center → Calmette Hospital',
+                  'លិខិតបញ្ជូនឌីជីថល៖ មណ្ឌលសុខភាពទួលទំពូង → មន្ទីរពេទ្យកាល់ម៉ែត'
+                )}
+              </Text>
             </View>
-            <View style={styles.stepLine} />
-            <View style={styles.stepItem}>
-              <View style={styles.stepDot} />
-              <Text style={styles.stepTxt}>Meet Doctor</Text>
+
+            {/* Check-in & 3-Step Visual Journey */}
+            <View style={styles.ticketMain}>
+              <View style={styles.stepRowCompact}>
+                <View style={styles.stepItem}>
+                  <View style={[styles.stepDot, styles.stepDotDone]} />
+                  <Text style={styles.stepTxt}>{t('NSSF Verified', 'ប.ស.ស. ត្រឹមត្រូវ')}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={12} color="#94A3B8" />
+                <View style={styles.stepItem}>
+                  <View style={[styles.stepDot, checkedIn ? styles.stepDotDone : styles.stepDotActive]} />
+                  <Text style={styles.stepTxt}>
+                    {checkedIn ? t('Checked In', 'បានចុះឈ្មោះ') : t('Arriving', 'កំពុងមក')}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-forward" size={12} color="#94A3B8" />
+                <View style={styles.stepItem}>
+                  <View style={styles.stepDot} />
+                  <Text style={styles.stepTxt}>{t('Meet Doctor', 'ជួបពេទ្យ')}</Text>
+                </View>
+              </View>
+
+              <TouchableOpacity
+                style={[styles.checkInPill, checkedIn && styles.checkInDone]}
+                onPress={async () => {
+                  const next = !checkedIn;
+                  setCheckedIn(next);
+                  const motherAppt = visits.find(
+                    (v) => v.person === 'Grandma (78)' && v.status === 'Confirmed'
+                  );
+                  const numId = motherAppt ? Number(motherAppt.id) : NaN;
+                  if (!Number.isNaN(numId)) {
+                    try {
+                      await toggleAppointmentCheckIn(numId, next);
+                    } catch {
+                      // Ignore offline check-in error
+                    }
+                  }
+                }}>
+                <Ionicons
+                  name={checkedIn ? 'checkmark-circle' : 'qr-code-outline'}
+                  size={15}
+                  color={checkedIn ? GREEN : '#FFFFFF'}
+                />
+                <Text style={[styles.checkInTxt, checkedIn && { color: GREEN }]}>
+                  {checkedIn ? t('Checked In', 'បានចុះឈ្មោះ') : t('Check In', 'ចុះឈ្មោះចូល')}
+                </Text>
+              </TouchableOpacity>
             </View>
           </View>
-        </View>
+        ) : (
+          <View style={styles.noVisitBanner}>
+            <View style={styles.noVisitIcon}>
+              <Ionicons name="checkmark-circle" size={22} color={GREEN} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.noVisitTitle}>
+                {t('No Hospital Visit Needed', 'មិនមានការណាត់ជួបមន្ទីរពេទ្យទេ')}
+              </Text>
+              <Text style={styles.noVisitSub}>
+                {t(
+                  `${activePerson.name} has no upcoming hospital appointments. Switch to Grandma (78) to view her visit pass.`,
+                  `${activePerson.name} មិនមានការណាត់ជួបមន្ទីរពេទ្យទេ។ សូមជ្រើសរើស លោកយាយ (៧៨) ដើម្បីមើលបណ្ណណាត់ជួប។`
+                )}
+              </Text>
+            </View>
+          </View>
+        )}
 
         {/* Clean 2-Tab Switcher */}
         <View style={styles.segWrap}>
@@ -384,12 +528,25 @@ export default function ScheduleScreen() {
                 </View>
 
                 <View style={styles.visitBody}>
-                  <Text style={styles.docTitle}>
-                    {v.doctor} <Text style={styles.specSub}>• {v.specialty}</Text>
-                  </Text>
-                  <Text style={styles.hospLine}>
-                    {v.hospital} ({v.room})
-                  </Text>
+                  <Text style={styles.docTitle}>{v.doctor}</Text>
+                  <View style={styles.visitMetaGrid}>
+                    <View style={styles.visitMetaItem}>
+                      <Text style={styles.metaLabel}>HOSPITAL</Text>
+                      <Text style={styles.metaValue}>{v.hospital}</Text>
+                    </View>
+                    <View style={styles.visitMetaItem}>
+                      <Text style={styles.metaLabel}>DEPARTMENT</Text>
+                      <Text style={styles.metaValue}>{v.specialty}</Text>
+                    </View>
+                    <View style={styles.visitMetaItem}>
+                      <Text style={styles.metaLabel}>ROOM</Text>
+                      <Text style={styles.metaValue}>{v.room}</Text>
+                    </View>
+                    <View style={styles.visitMetaItem}>
+                      <Text style={styles.metaLabel}>TIME</Text>
+                      <Text style={styles.metaValue}>{v.time}</Text>
+                    </View>
+                  </View>
                 </View>
 
                 {v.note ? (
@@ -507,7 +664,7 @@ export default function ScheduleScreen() {
 
             <Text style={styles.secLabel}>Choose Hospital & Doctor</Text>
             <View style={{ gap: 8 }}>
-              {CLINIC_CHOICES.map((c, idx) => {
+              {clinicChoices.map((c, idx) => {
                 const active = idx === clinicIdx;
                 return (
                   <TouchableOpacity
@@ -668,9 +825,77 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   nssfPassTxt: { fontSize: 10, fontWeight: '800', color: '#166534' },
-  ticketMain: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  ticketNumber: { fontSize: 28, fontWeight: '900', color: NAVY, lineHeight: 32 },
-  ticketEta: { fontSize: 12, fontWeight: '600', color: '#475569', marginTop: 2 },
+  ticketMain: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
+  passDateTimeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ECFDF5',
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderWidth: 1,
+    borderColor: '#D1FAE5',
+  },
+  passInfoBox: { flex: 1 },
+  passDivider: { width: 1, height: 28, backgroundColor: '#A7F3D0', marginHorizontal: 12 },
+  passLabel: { fontSize: 10, fontWeight: '800', color: GREEN, letterSpacing: 0.6 },
+  passValueBig: { fontSize: 15, fontWeight: '800', color: NAVY, marginTop: 2 },
+  passDetailGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    padding: 12,
+  },
+  passDetailItem: {
+    width: '47%',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 7,
+  },
+  detailLabel: { fontSize: 9, fontWeight: '800', color: '#64748B', letterSpacing: 0.5 },
+  detailValue: { fontSize: 12, fontWeight: '700', color: NAVY, marginTop: 1 },
+  stepRowCompact: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  noVisitBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  noVisitIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#ECFDF5',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noVisitTitle: { fontSize: 14, fontWeight: '800', color: NAVY },
+  noVisitSub: { fontSize: 12, color: '#64748B', marginTop: 2, lineHeight: 17 },
+  referralBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#E0F2FE',
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  referralBannerTxt: { fontSize: 11, fontWeight: '700', color: '#0369A1', flex: 1 },
   checkInPill: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -746,8 +971,19 @@ const styles = StyleSheet.create({
   redBadge: { backgroundColor: '#FEE2E2', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
   redBadgeTxt: { fontSize: 10, fontWeight: '800', color: '#B91C1C' },
 
-  visitBody: { gap: 2 },
+  visitBody: { gap: 8 },
   docTitle: { fontSize: 16, fontWeight: '800', color: NAVY },
+  visitMetaGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    padding: 10,
+  },
+  visitMetaItem: { width: '47%' },
+  metaLabel: { fontSize: 9, fontWeight: '800', color: '#64748B', letterSpacing: 0.5 },
+  metaValue: { fontSize: 12, fontWeight: '700', color: NAVY, marginTop: 1 },
   specSub: { fontSize: 13, fontWeight: '600', color: '#64748B' },
   hospLine: { fontSize: 12, color: '#475569', fontWeight: '600' },
 

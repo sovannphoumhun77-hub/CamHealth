@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { chatWithCamHealthAi } from '@/services/camhealthApi';
 
 type ChatMessage = {
   id: string;
@@ -101,17 +102,23 @@ export default function AiChatScreen({ onClose }: { onClose?: () => void }) {
   const [question, setQuestion] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
 
-  const handleSend = (text: string, customReply?: string) => {
+  const handleSend = async (text: string, customReply?: string) => {
     const trimmed = text.trim();
     if (!trimmed) return;
-    const reply = customReply ?? getSmartReply(trimmed);
     const now = Date.now();
-    setMessages((prev) => [
-      ...prev,
-      { id: `${now}-u`, role: 'user', text: trimmed },
-      { id: `${now}-a`, role: 'ai', text: reply },
-    ]);
+    setMessages((prev) => [...prev, { id: `${now}-u`, role: 'user', text: trimmed }]);
     setQuestion('');
+
+    let reply = customReply ?? '';
+    if (!reply) {
+      try {
+        const res = await chatWithCamHealthAi(trimmed, 'en');
+        reply = res.reply;
+      } catch {
+        reply = getSmartReply(trimmed);
+      }
+    }
+    setMessages((prev) => [...prev, { id: `${now}-a`, role: 'ai', text: reply }]);
     setTimeout(() => {
       scrollRef.current?.scrollToEnd({ animated: true });
     }, 60);
