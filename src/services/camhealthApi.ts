@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 
 export function getApiBaseUrl(): string {
@@ -8,12 +9,22 @@ export function getApiBaseUrl(): string {
   if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname) {
     return `http://${window.location.hostname}:8080/api`;
   }
-  return 'http://localhost:8080/api';
+  const hostUri =
+    Constants.expoConfig?.hostUri ||
+    (Constants as any).manifest2?.extra?.expoGo?.debuggerHost ||
+    (Constants as any).manifest?.debuggerHost;
+  if (typeof hostUri === 'string' && hostUri.includes(':')) {
+    const lanIp = hostUri.split(':')[0];
+    if (lanIp && lanIp !== '127.0.0.1' && lanIp !== 'localhost') {
+      return `http://${lanIp}:8080/api`;
+    }
+  }
+  return 'https://camhealth-api-fopg.onrender.com/api';
 }
 
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), 20000);
   try {
     const res = await fetch(`${getApiBaseUrl()}${path}`, {
       ...options,
@@ -144,6 +155,15 @@ export const toggleAppointmentCheckIn = (id: number, checkedIn?: boolean) =>
     body: JSON.stringify(checkedIn === undefined ? {} : { checkedIn }),
   });
 
+export const updateAppointmentStatus = (
+  id: number,
+  body: { status?: string; dateLabel?: string; time?: string; note?: string }
+) =>
+  apiFetch<ApiAppointment>(`/appointments/${id}/status`, {
+    method: 'PATCH',
+    body: JSON.stringify(body),
+  });
+
 export const fetchAppointmentMessages = (id: number) =>
   apiFetch<ApiClinicMessage[]>(`/appointments/${id}/messages`);
 
@@ -171,7 +191,15 @@ export const requestPrescriptionRefill = (id: string | number) =>
   });
 
 export const payMedicalBill = (id: string | number) =>
-  apiFetch<{ ok: boolean; paid?: boolean }>(`/bills/${id}/pay-khqr`, {
+  apiFetch<{
+    id?: string;
+    paid?: boolean;
+    khqrRef?: string;
+    amount?: string;
+    hospital?: string;
+    description?: string;
+    date?: string;
+  }>(`/bills/${id}/pay-khqr`, {
     method: 'POST',
   });
 
