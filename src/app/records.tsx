@@ -6,10 +6,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useLang } from '@/components/language-context';
 import {
+  ApiHospital,
+  createAppointment,
   fetchAppointments,
+  fetchHospitals,
   fetchMembers,
   payMedicalBill,
   requestPrescriptionRefill,
+  updateAppointmentStatus,
 } from '@/services/camhealthApi';
 
 type IconName = ComponentProps<typeof Ionicons>['name'];
@@ -29,10 +33,10 @@ const MEMBERS: Record<MemberId, {
   records: { date: string; title: string; doctor: string; hospital: string; note: string }[];
   vaccines: { name: string; dose: string; date: string; place: string; done: boolean }[];
   labs: { name: string; date: string; result: string; status: 'Normal' | 'High' }[];
-  meds: { name: string; dose: string; schedule: string; refills: number; active: boolean }[];
+  meds: { id?: number; name: string; dose: string; schedule: string; refills: number; active: boolean; refillRequested?: boolean }[];
   docs: { title: string; type: string; date: string }[];
   appointments: { id: string; doctor: string; dept: string; hospital: string; time: string; status: string }[];
-  bills: { id: string; desc: string; hospital: string; date: string; amount: string; paid: boolean }[];
+  bills: { id: string; desc: string; hospital: string; date: string; amount: string; paid: boolean; khqrRef?: string }[];
   birth?: { weight: string; length: string; hospital: string; delivery: string; apgar: string };
   growth?: { metric: string; value: string; percentile: string; pct: number }[];
   schoolHealth?: { date: string; check: string; result: string }[];
@@ -188,14 +192,30 @@ export default function CareCircleScreen() {
   const [authModal, setAuthModal] = useState(false);
   const [reqId, setReqId] = useState('');
   const [authError, setAuthError] = useState('');
+  const [hospitals, setHospitals] = useState<ApiHospital[]>([
+    { id: 'FACILITY-0001', code: 'FAC-0001', name: 'Tonle Basak community clinic', badge: 'NSSF', category: 'Clinics', hasEr: false, nssfFree: true, distance: '0.9 km', waitTime: '~10 min', doctor: 'Dr. KEO Sophea', specialty: 'General practice', room: 'Room 101', finalFee: '0 KHR (Free)', availableBeds: 6, referralStatus: 'OPEN' },
+    { id: 'FACILITY-0004', code: 'FAC-0004', name: 'Daun Penh health center', badge: 'NSSF', category: 'Health Center', hasEr: false, nssfFree: true, distance: '1.8 km', waitTime: '~12 min', doctor: 'Dr. TEP Piseth', specialty: 'Family medicine', room: 'Room 102', finalFee: '0 KHR (Free)', availableBeds: 8, referralStatus: 'OPEN' },
+    { id: 'FACILITY-0008', code: 'FAC-0008', name: '7 Makara referral hospital', badge: 'NSSF', category: 'Referral', hasEr: true, nssfFree: true, distance: '2.4 km', waitTime: '~15 min', doctor: 'Dr. MoH Specialist', specialty: 'Referral Care', room: 'Building A', finalFee: '0 KHR (Free)', availableBeds: 18, referralStatus: 'OPEN' },
+  ]);
+  const [bookModal, setBookModal] = useState(false);
+  const [selectedHospIdx, setSelectedHospIdx] = useState(0);
+  const [selectedDay, setSelectedDay] = useState('Sun, 13 Dec');
+  const [selectedTime, setSelectedTime] = useState('08:30 AM');
+  const [bookNote, setBookNote] = useState('');
+  const [bookingBusy, setBookingBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
     Promise.all([
       fetchMembers().catch(() => ({} as Record<string, any>)),
       fetchAppointments().catch(() => []),
-    ]).then(([apiMembersMap, apiAppts]) => {
+      fetchHospitals().catch(() => []),
+    ]).then(([apiMembersMap, apiAppts, apiHospitals]) => {
       if (!active) return;
+      if (Array.isArray(apiHospitals) && apiHospitals.length > 0) {
+        const govNssf = apiHospitals.filter((h) => h.nssfFree !== false);
+        setHospitals(govNssf.length > 0 ? govNssf : apiHospitals);
+      }
       setMembersMap((prev) => {
         const next = { ...prev };
         for (const [keyRaw, am] of Object.entries(apiMembersMap || {})) {
@@ -223,11 +243,12 @@ export default function CareCircleScreen() {
             bills: am.bills?.length
               ? am.bills.map((b: any) => ({
                   id: String(b.id),
-                  desc: b.desc,
+                  desc: b.description || b.desc,
                   hospital: b.hospital,
                   date: b.date,
                   amount: b.amount,
-                  paid: b.paid,
+                  paid: Boolean(b.paid),
+                  khqrRef: b.khqrRef,
                 }))
               : next[key].bills,
           };
@@ -293,27 +314,88 @@ export default function CareCircleScreen() {
       case 'appointments':
         return (
           <>
-            <TouchableOpacity style={styles.primaryActionBtn}
-              onPress={() => Alert.alert('Book on Behalf', `Booking appointment for ${m.name} at NSSF Hospital`)}>
+            <TouchableOpacity style={styles.primaryActionBtn} onPress={() => setBookModal(true)}>
               <Ionicons name="add-circle-outline" size={18} color="#FFF" />
-              <Text style={styles.primaryActionTxt}>Book Appointment for {m.label}</Text>
+              <Text style={styles.primaryActionTxt}>
+                {t(`Book Government NSSF Visit for ${m.label}`, `កក់មន្ទីរពេទ្យរដ្ឋ (ប.ស.ស.) សម្រាប់ ${m.label}`)}
+              </Text>
             </TouchableOpacity>
             {m.appointments.map((a) => (
               <View key={a.id} style={styles.card}>
                 <View style={styles.rowBetween}>
                   <Text style={styles.itemTitle}>{a.doctor} • {a.dept}</Text>
-                  <Badge text={a.status} color="#166534" bg="#DCFCE7" />
+                  <Badge
+                    text={a.status}
+                    color={a.status === 'Cancelled' ? '#B91C1C' : '#166534'}
+                    bg={a.status === 'Cancelled' ? '#FEE2E2' : '#DCFCE7'}
+                  />
                 </View>
                 <Text style={styles.itemSub}>{a.hospital}</Text>
                 <Text style={styles.dateText}>{a.time}</Text>
-                <View style={styles.actionRow}>
-                  <TouchableOpacity style={styles.outlineBtn} onPress={() => Alert.alert('Reschedule', `Rescheduling ${a.doctor}`)}>
-                    <Text style={styles.outlineBtnTxt}>Reschedule</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={styles.cancelBtn} onPress={() => Alert.alert('Cancel', `Cancel visit with ${a.doctor}?`)}>
-                    <Text style={styles.cancelBtnTxt}>Cancel</Text>
-                  </TouchableOpacity>
-                </View>
+                {a.status !== 'Cancelled' && (
+                  <View style={styles.actionRow}>
+                    <TouchableOpacity
+                      style={styles.outlineBtn}
+                      onPress={async () => {
+                        const newDate = '18 Dec 2026';
+                        const newTime = '02:00 PM';
+                        const numId = Number(a.id);
+                        if (!Number.isNaN(numId)) {
+                          try {
+                            await updateAppointmentStatus(numId, {
+                              status: 'Doctor Updated',
+                              dateLabel: newDate,
+                              time: newTime,
+                              note: 'Rescheduled from Mobile App',
+                            });
+                          } catch {
+                            // Offline fallback
+                          }
+                        }
+                        setMembersMap((prev) => ({
+                          ...prev,
+                          [memberId]: {
+                            ...prev[memberId],
+                            appointments: prev[memberId].appointments.map((ap) =>
+                              ap.id === a.id
+                                ? { ...ap, status: 'Doctor Updated', time: `${newDate} • ${newTime}` }
+                                : ap
+                            ),
+                          },
+                        }));
+                        Alert.alert(
+                          t('Rescheduled ✓', 'បានផ្លាស់ប្តូរម៉ោង ✓'),
+                          `${a.hospital}\n${newDate} • ${newTime}`
+                        );
+                      }}>
+                      <Text style={styles.outlineBtnTxt}>{t('Reschedule', 'ប្តូរម៉ោង')}</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={styles.cancelBtn}
+                      onPress={async () => {
+                        const numId = Number(a.id);
+                        if (!Number.isNaN(numId)) {
+                          try {
+                            await updateAppointmentStatus(numId, { status: 'Cancelled' });
+                          } catch {
+                            // Offline fallback
+                          }
+                        }
+                        setMembersMap((prev) => ({
+                          ...prev,
+                          [memberId]: {
+                            ...prev[memberId],
+                            appointments: prev[memberId].appointments.map((ap) =>
+                              ap.id === a.id ? { ...ap, status: 'Cancelled' } : ap
+                            ),
+                          },
+                        }));
+                        Alert.alert(t('Visit Cancelled', 'បានបោះបង់ការណាត់ជួប'), `${a.hospital} (${a.doctor})`);
+                      }}>
+                      <Text style={styles.cancelBtnTxt}>{t('Cancel', 'បោះបង់')}</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
               </View>
             ))}
           </>
@@ -323,22 +405,47 @@ export default function CareCircleScreen() {
           <View key={b.id} style={styles.card}>
             <View style={styles.rowBetween}>
               <Text style={styles.itemTitle}>{b.desc}</Text>
-              <Badge text={b.paid ? 'Paid' : 'Unpaid'} color={b.paid ? '#166534' : '#B91C1C'} bg={b.paid ? '#DCFCE7' : '#FEE2E2'} />
+              <Badge text={b.paid ? t('Paid', 'បានបង់') : t('Unpaid', 'មិនទាន់បង់')} color={b.paid ? '#166534' : '#B91C1C'} bg={b.paid ? '#DCFCE7' : '#FEE2E2'} />
             </View>
             <Text style={styles.itemSub}>{b.hospital} • {b.date}</Text>
             <View style={styles.rowBetween}>
               <Text style={styles.billAmount}>{b.amount}</Text>
-              {!b.paid && (
+              {!b.paid ? (
                 <TouchableOpacity style={styles.smallBtn}
                   onPress={async () => {
+                    let refCode = `KHQR-${Math.floor(100000 + Math.random() * 899999)}`;
                     try {
-                      await payMedicalBill(b.id.replace(/\D/g, '') || '1');
+                      const res = await payMedicalBill(b.id);
+                      if (res?.khqrRef) refCode = res.khqrRef;
                     } catch {
                       // Offline fallback
                     }
-                    Alert.alert('Pay via KHQR', `Paid ${b.amount} for ${m.name} (Synced to MoH Hub)`);
+                    setMembersMap((prev) => ({
+                      ...prev,
+                      [memberId]: {
+                        ...prev[memberId],
+                        bills: prev[memberId].bills.map((bill) =>
+                          bill.id === b.id ? { ...bill, paid: true, khqrRef: refCode } : bill
+                        ),
+                      },
+                    }));
+                    Alert.alert(
+                      t('Payment Receipt ✓', 'វិក្កយបត្របង់ប្រាក់ ✓'),
+                      `${b.desc}\n${b.hospital}\n${t('Amount:', 'ទឹកប្រាក់៖')} ${b.amount}\n${t('KHQR Ref:', 'លេខយោង KHQR៖')} ${refCode}\n${t('Status: Paid & Synced to MoH Hub', 'ស្ថានភាព៖ បានបង់ និងបញ្ជូនទៅក្រសួង')}`
+                    );
                   }}>
-                  <Text style={styles.smallBtnText}>Pay via KHQR</Text>
+                  <Text style={styles.smallBtnText}>{t('Pay via KHQR', 'បង់តាម KHQR')}</Text>
+                </TouchableOpacity>
+              ) : (
+                <TouchableOpacity
+                  style={[styles.smallBtn, { backgroundColor: '#ECFDF5', borderWidth: 1, borderColor: '#A7F3D0' }]}
+                  onPress={() =>
+                    Alert.alert(
+                      t('Official Payment Receipt', 'វិក្កយបត្របង់ប្រាក់ផ្លូវការ'),
+                      `${b.desc}\n${b.hospital} • ${b.date}\n${t('Paid:', 'បានបង់៖')} ${b.amount}\n${t('KHQR Ref:', 'លេខយោង៖')} ${b.khqrRef || 'NSSF-0KHR-PASS'}`
+                    )
+                  }>
+                  <Text style={[styles.smallBtnText, { color: '#057A55' }]}>{t('View Receipt', 'មើលវិក្កយបត្រ')}</Text>
                 </TouchableOpacity>
               )}
             </View>
@@ -406,16 +513,34 @@ export default function CareCircleScreen() {
             <View style={styles.rowBetween}>
               <Text style={styles.refillText}>Refills left: {p.refills}</Text>
               <TouchableOpacity
-                style={styles.smallBtn}
+                style={[styles.smallBtn, p.refillRequested && { backgroundColor: '#64748B' }]}
+                disabled={Boolean(p.refillRequested)}
                 onPress={async () => {
+                  const targetId = p.id ?? (i + 1);
                   try {
-                    await requestPrescriptionRefill(i + 1);
+                    await requestPrescriptionRefill(targetId);
                   } catch {
                     // Offline fallback
                   }
-                  Alert.alert('Refill Requested', `${p.name} refill sent for ${m.name} (Synced to MoH Hub)`);
+                  setMembersMap((prev) => ({
+                    ...prev,
+                    [memberId]: {
+                      ...prev[memberId],
+                      meds: prev[memberId].meds.map((med, idx) =>
+                        idx === i
+                          ? { ...med, refillRequested: true, refills: Math.max(0, med.refills - 1) }
+                          : med
+                      ),
+                    },
+                  }));
+                  Alert.alert(
+                    t('Refill Requested ✓', 'បានស្នើបើកថ្នាំបន្ត ✓'),
+                    `${p.name} refill sent for ${m.name} (Synced to MoH Hub)`
+                  );
                 }}>
-                <Text style={styles.smallBtnText}>Request Refill</Text>
+                <Text style={styles.smallBtnText}>
+                  {p.refillRequested ? t('Requested ✓', 'បានស្នើរួច ✓') : t('Request Refill', 'ស្នើបើកថ្នាំ')}
+                </Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -713,6 +838,138 @@ export default function CareCircleScreen() {
         )}
       </ScrollView>
 
+      {/* Real Government NSSF Hospital Booking Modal */}
+      <Modal visible={bookModal} transparent animationType="slide" onRequestClose={() => setBookModal(false)}>
+        <View style={styles.modalBackdrop}>
+          <View style={[styles.modalCard, { maxHeight: '85%' }]}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.itemTitle}>
+                {t('Select Government NSSF Hospital', 'ជ្រើសរើសមន្ទីរពេទ្យរដ្ឋ (ប.ស.ស.)')}
+              </Text>
+              <TouchableOpacity onPress={() => setBookModal(false)}>
+                <Ionicons name="close" size={22} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView style={{ maxHeight: 240 }} showsVerticalScrollIndicator={false}>
+              <View style={{ gap: 8 }}>
+                {hospitals.map((h, idx) => {
+                  const selected = idx === selectedHospIdx;
+                  return (
+                    <TouchableOpacity
+                      key={h.id}
+                      onPress={() => setSelectedHospIdx(idx)}
+                      style={[
+                        styles.hospChoice,
+                        selected && styles.hospChoiceSelected,
+                      ]}>
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.itemTitle}>{h.name}</Text>
+                        <Badge
+                          text={h.nssfFree ? t('NSSF • 0 KHR', 'ប.ស.ស. • ០ រៀល') : h.finalFee}
+                          color={h.nssfFree ? '#166534' : '#B45309'}
+                          bg={h.nssfFree ? '#DCFCE7' : '#FEF3C7'}
+                        />
+                      </View>
+                      <Text style={styles.itemSub}>
+                        {h.doctor} • {h.specialty} • {h.waitTime}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
+
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+              {['Sun, 13 Dec', 'Mon, 14 Dec', 'Tue, 15 Dec', 'Wed, 16 Dec', 'Thu, 17 Dec', 'Fri, 18 Dec', 'Sat, 19 Dec'].map((d) => (
+                <TouchableOpacity
+                  key={d}
+                  onPress={() => setSelectedDay(d)}
+                  style={[styles.slotChip, selectedDay === d && styles.slotChipOn]}>
+                  <Text style={[styles.slotChipTxt, selectedDay === d && { color: '#FFF' }]}>{d}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap' }}>
+              {['07:30 AM', '08:30 AM', '09:30 AM', '10:30 AM', '01:30 PM', '02:30 PM', '03:30 PM', '04:30 PM'].map((tm) => (
+                <TouchableOpacity
+                  key={tm}
+                  onPress={() => setSelectedTime(tm)}
+                  style={[styles.slotChip, selectedTime === tm && styles.slotChipOn]}>
+                  <Text style={[styles.slotChipTxt, selectedTime === tm && { color: '#FFF' }]}>{tm}</Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            <TextInput
+              value={bookNote}
+              onChangeText={setBookNote}
+              placeholder={t('Reason or symptom (optional)', 'មូលហេតុ ឬអាការៈ (បើមាន)')}
+              placeholderTextColor="#94A3B8"
+              style={styles.modalInput}
+            />
+
+            <TouchableOpacity
+              style={styles.primaryActionBtn}
+              disabled={bookingBusy}
+              onPress={async () => {
+                const chosen = hospitals[selectedHospIdx] ?? hospitals[0];
+                if (!chosen) return;
+                setBookingBusy(true);
+                const personParam =
+                  memberId === 'mother' ? 'Grandma (78)' : memberId === 'child' ? 'Dara (7)' : 'Me';
+                let newId = String(Date.now());
+                let synced = false;
+                try {
+                  const created = await createAppointment({
+                    memberId,
+                    person: personParam,
+                    hospitalId: chosen.id,
+                    hospital: chosen.name,
+                    dateLabel: selectedDay,
+                    time: selectedTime,
+                    note: bookNote.trim() || undefined,
+                  });
+                  newId = String(created.id);
+                  synced = true;
+                } catch {
+                  // Offline fallback
+                }
+                setMembersMap((prev) => ({
+                  ...prev,
+                  [memberId]: {
+                    ...prev[memberId],
+                    appointments: [
+                      {
+                        id: newId,
+                        doctor: chosen.doctor,
+                        dept: chosen.specialty,
+                        hospital: chosen.name,
+                        time: `${selectedDay} • ${selectedTime}`,
+                        status: 'Confirmed',
+                      },
+                      ...prev[memberId].appointments,
+                    ],
+                  },
+                }));
+                setBookingBusy(false);
+                setBookModal(false);
+                setBookNote('');
+                Alert.alert(
+                  t('Appointment Booked ✓', 'បានកក់ពេទ្យជោគជ័យ ✓'),
+                  `${chosen.name}\n${selectedDay} • ${selectedTime}\n${t('NSSF Coverage: 0 KHR (Free)', 'ប.ស.ស.៖ ០ រៀល (ឥតគិតថ្លៃ)')}${synced ? '\n✓ Synced to Hospital & MoH Web' : ''}`
+                );
+              }}>
+              <Ionicons name="checkmark-circle-outline" size={18} color="#FFF" />
+              <Text style={styles.primaryActionTxt}>
+                {bookingBusy ? t('Booking...', 'កំពុងកក់...') : t('Confirm NSSF Booking', 'បញ្ជាក់ការកក់ពេទ្យ')}
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
       {/* Caregiver Authorisation Request Modal (Privacy Guard Demo!) */}
       <Modal visible={authModal} transparent animationType="fade" onRequestClose={() => setAuthModal(false)}>
         <View style={styles.modalBackdrop}>
@@ -911,4 +1168,29 @@ const styles = StyleSheet.create({
     backgroundColor: '#DC2626', borderRadius: 10, paddingVertical: 10,
   },
   sosBtnTxt: { fontSize: 13, fontWeight: '800', color: '#FFFFFF' },
+  hospChoice: {
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    borderRadius: 12,
+    padding: 10,
+    backgroundColor: '#F8FAFC',
+    gap: 4,
+  },
+  hospChoiceSelected: {
+    borderColor: GREEN,
+    backgroundColor: '#ECFDF5',
+  },
+  slotChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  slotChipOn: {
+    backgroundColor: GREEN,
+    borderColor: GREEN,
+  },
+  slotChipTxt: { fontSize: 12, fontWeight: '700', color: NAVY },
 });

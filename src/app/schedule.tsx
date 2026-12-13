@@ -17,8 +17,10 @@ import { useLang } from '@/components/language-context';
 import {
   ApiAppointment,
   createAppointment,
+  fetchAppointmentMessages,
   fetchAppointments,
   fetchHospitals,
+  sendAppointmentMessage,
   toggleAppointmentCheckIn,
 } from '@/services/camhealthApi';
 
@@ -82,19 +84,36 @@ const CLINIC_CHOICES = [
     waitEst: '~10 min wait',
   },
   {
-    hospital: 'Sunrise Japan Hospital',
-    doctor: 'Dr. Kenji Sato',
-    specialty: 'Internal Medicine',
-    room: 'Level 3 • Suite 302',
-    nssfFree: false,
-    regularFee: '60,000 KHR',
-    finalFee: '60,000 KHR',
-    waitEst: '~10 min wait',
+    hospital: '7 Makara referral hospital',
+    doctor: 'Dr. MoH Specialist',
+    specialty: 'Referral Care',
+    room: 'Building A • Suite 2',
+    nssfFree: true,
+    regularFee: '35,000 KHR',
+    finalFee: '0 KHR (Free)',
+    waitEst: '~15 min wait',
   },
 ];
 
-const DAY_SLOTS = ['Tue, 15 Dec', 'Wed, 16 Dec', 'Fri, 18 Dec'];
-const TIME_SLOTS = ['08:30 AM', '10:00 AM', '02:00 PM'];
+const DAY_SLOTS = [
+  'Sun, 13 Dec',
+  'Mon, 14 Dec',
+  'Tue, 15 Dec',
+  'Wed, 16 Dec',
+  'Thu, 17 Dec',
+  'Fri, 18 Dec',
+  'Sat, 19 Dec',
+];
+const TIME_SLOTS = [
+  '07:30 AM',
+  '08:30 AM',
+  '09:30 AM',
+  '10:30 AM',
+  '01:30 PM',
+  '02:30 PM',
+  '03:30 PM',
+  '04:30 PM',
+];
 
 const INITIAL_VISITS: Visit[] = [
   {
@@ -172,8 +191,10 @@ export default function ScheduleScreen() {
     fetchHospitals()
       .then((hs) => {
         if (active && Array.isArray(hs) && hs.length > 0) {
+          const nssfOnly = hs.filter((h) => h.nssfFree !== false);
           setClinicChoices(
-            hs.map((h) => ({
+            (nssfOnly.length > 0 ? nssfOnly : hs).map((h) => ({
+              hospitalId: h.id,
               hospital: h.name,
               doctor: h.doctor,
               specialty: h.specialty,
@@ -209,6 +230,7 @@ export default function ScheduleScreen() {
   }, []);
 
   const [chatDoctor, setChatDoctor] = useState<string | null>(null);
+  const [chatVisitId, setChatVisitId] = useState<number | null>(null);
   const [msgInput, setMsgInput] = useState('');
   const [messages, setMessages] = useState<{ from: 'doc' | 'me'; text: string }[]>([]);
 
@@ -227,15 +249,26 @@ export default function ScheduleScreen() {
     return v.status === 'Completed' || v.status === 'Missed';
   });
 
-  const sendMsg = () => {
+  const sendMsg = async () => {
     const t = msgInput.trim();
     if (!t) return;
+    setMsgInput('');
+    setMessages((prev) => [...prev, { from: 'me', text: t }]);
+    if (chatVisitId !== null) {
+      try {
+        const updated = await sendAppointmentMessage(chatVisitId, t);
+        if (Array.isArray(updated) && updated.length > 0) {
+          setMessages(updated.map((m) => ({ from: m.sender === 'me' ? 'me' : 'doc', text: m.text })));
+          return;
+        }
+      } catch {
+        // Fallback if offline
+      }
+    }
     setMessages((prev) => [
       ...prev,
-      { from: 'me', text: t },
-      { from: 'doc', text: 'Thank you! Our clinic nurse has received your message and will reply shortly.' },
+      { from: 'doc', text: 'Thank you! Our clinic desk has received your message.' },
     ]);
-    setMsgInput('');
   };
 
   const confirmVisit = async () => {
@@ -255,15 +288,18 @@ export default function ScheduleScreen() {
     };
 
     let savedVisit = fallbackVisit;
+    let syncedToWeb = false;
     try {
       const created = await createAppointment({
         person,
+        hospitalId: (chosenClinic as any).hospitalId,
         hospital: chosenClinic.hospital,
         dateLabel: DAY_SLOTS[dayIdx],
         time: TIME_SLOTS[timeIdx],
         note: reason.trim() || undefined,
       });
       savedVisit = mapApiVisit(created);
+      syncedToWeb = true;
     } catch {
       // Offline fallback keeps local visit
     }
@@ -273,8 +309,8 @@ export default function ScheduleScreen() {
     setBookOpen(false);
     setReason('');
     Alert.alert(
-      'Visit Confirmed',
-      `${savedVisit.hospital} (${savedVisit.doctor})\n${DAY_SLOTS[dayIdx]} • ${TIME_SLOTS[timeIdx]}\nFee: ${chosenClinic.finalFee}`
+      t('Visit Confirmed', 'បានបញ្ជាក់ការណាត់ជួប'),
+      `${savedVisit.hospital} (${savedVisit.doctor})\n${DAY_SLOTS[dayIdx]} • ${TIME_SLOTS[timeIdx]}\nFee: ${chosenClinic.finalFee}${syncedToWeb ? '\n✓ Synced to Hospital & MoH Web Portal' : ''}`
     );
   };
 
@@ -571,14 +607,26 @@ export default function ScheduleScreen() {
                   <View style={styles.rowGap}>
                     <TouchableOpacity
                       style={styles.msgPillBtn}
-                      onPress={() => {
+                      onPress={async () => {
                         setChatDoctor(v.doctor);
+                        const numId = Number(v.id);
+                        setChatVisitId(Number.isNaN(numId) ? null : numId);
                         setMessages([
                           {
                             from: 'doc',
                             text: `Hello, this is ${v.doctor}'s desk at ${v.hospital}. How can we assist you?`,
                           },
                         ]);
+                        if (!Number.isNaN(numId)) {
+                          try {
+                            const history = await fetchAppointmentMessages(numId);
+                            if (Array.isArray(history) && history.length > 0) {
+                              setMessages(history.map((m) => ({ from: m.sender === 'me' ? 'me' : 'doc', text: m.text })));
+                            }
+                          } catch {
+                            // Keep greeting fallback
+                          }
+                        }
                       }}>
                       <Ionicons name="chatbubble-ellipses-outline" size={14} color={GREEN} />
                       <Text style={styles.msgPillTxt}>Message</Text>
