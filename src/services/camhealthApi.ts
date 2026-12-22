@@ -6,8 +6,21 @@ export function getApiBaseUrl(): string {
   if (envUrl && envUrl.trim()) {
     return envUrl.replace(/\/$/, '');
   }
-  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.hostname) {
-    return `http://${window.location.hostname}:8080/api`;
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    const param = new URLSearchParams(window.location.search).get('api');
+    if (param && param.trim()) {
+      const clean = param.trim().replace(/\/+$/, '');
+      const api = clean.endsWith('/api') ? clean : `${clean}/api`;
+      window.localStorage?.setItem('camhealth_api_url', api);
+      return api;
+    }
+    const saved = window.localStorage?.getItem('camhealth_api_url');
+    if (saved) return saved;
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') {
+      return `http://${host}:8080/api`;
+    }
+    return 'https://camhealth-api-fopg.onrender.com/api';
   }
   const hostUri =
     Constants.expoConfig?.hostUri ||
